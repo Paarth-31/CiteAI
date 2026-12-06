@@ -1,4 +1,4 @@
-# Python 3.11+ only. Keep this file as the single backend runtime contract.
+# Compatibility constraints for pip installs. Use uv.lock for reproducible setup.
 Flask>=3.0,<4
 Flask-SQLAlchemy>=3.1,<4
 Flask-Bcrypt>=1.0,<2
@@ -20,6 +20,7 @@ numpy>=1.26,<3
 scikit-learn>=1.4,<2
 datasets>=2.20,<4
 google-genai>=1,<2
+pydantic>=2.10,<3
 # Imported by app/routes/ocr.py and app/routes/search.py for graph layout.
 networkx>=3.1,<4
 

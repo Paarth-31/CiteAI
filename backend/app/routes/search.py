@@ -19,6 +19,7 @@ from sqlalchemy import func, text
 from sqlalchemy.exc import SQLAlchemyError
 
 from ..extensions import db
+from ..schemas.document import document_file_url
 from ..models import BaselineCase, Document
 
 bp = Blueprint("search", __name__, url_prefix="/api/search")
@@ -151,7 +152,7 @@ def global_search():
                     "id":     str(doc.id),
                     "title":  doc.title,
                     "type":   "document",
-                    "file_url": doc.file_url,
+                    "file_url": document_file_url(doc),
                     "rank":   float(rank),
                     "status": doc.status,
                     "snippet": _extract_snippet(doc.ocr_text or "", q),
@@ -311,7 +312,7 @@ def similar_documents(document_id: str):
             "error": "No embedding yet. Run /api/inference/similar/<id> first."
         }), HTTPStatus.BAD_REQUEST
 
-    limit = min(int(request.args.get("limit", 5)), 20)
+    limit = max(1, min(request.args.get("limit", 5, type=int), 20))
 
     # cosine distance in pgvector: <=> operator
     similar = (
@@ -358,3 +359,38 @@ def _extract_snippet(text: str, query: str, context: int = 150) -> str:
     prefix = "…" if start > 0 else ""
     suffix = "…" if end < len(text) else ""
     return prefix + text[start:end].strip() + suffix
+
+
+def _bundled_pdf_path(source_id):
+    from pathlib import Path
+    from ..models import CorpusDocument
+    from ..services.paths import project_root
+
+    document = CorpusDocument.query.filter_by(id=source_id, source_type="local_pdf").one_or_none()
+    filename = (document.metadata_json or {}).get("file_name") if document else None
+    if not filename or Path(filename).name != filename or Path(filename).suffix.casefold() != ".pdf":
+        return None
+    root = (project_root() / "corpus" / "legal_pdfs").resolve()
+    path = root / filename
+    return path if path.is_file() and not path.is_symlink() else None
+
+
+@bp.get("/corpus/<uuid:source_id>/pdf")
+def corpus_pdf(source_id):
+    """Serve only known bundled corpus files at their stable evidence URLs."""
+    from flask import send_file
+
+    path = _bundled_pdf_path(source_id)
+    if path is None:
+        return jsonify({"error": "Source PDF not found"}), HTTPStatus.NOT_FOUND
+    return send_file(path, mimetype="application/pdf")
+
+
+@bp.get("/corpus/<uuid:source_id>/preview/<int:page_number>")
+def corpus_preview(source_id, page_number):
+    from ..services.file_storage import pdf_page_response
+
+    path = _bundled_pdf_path(source_id)
+    if path is None:
+        return jsonify({"error": "Source PDF not found"}), HTTPStatus.NOT_FOUND
+    return pdf_page_response(path, page_number, private=False)

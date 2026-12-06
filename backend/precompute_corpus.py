@@ -30,7 +30,7 @@ for _p in [str(_CITEAI_ROOT), str(_BACKEND_ROOT)]:
 
 from app import create_app
 from app.extensions import db, model_registry
-from app.models import CorpusChunk, CorpusDocument
+from app.models import CorpusDocument
 
 
 def _iter_hf_rows(dataset_name: str, split: str, limit: int | None):
@@ -60,33 +60,28 @@ def _iter_pdf_rows(pdf_dir: Path):
 
     if not pdf_dir.is_dir():
         raise FileNotFoundError(f"PDF directory not found: {pdf_dir}")
-    # Match .pdf and .PDF alike; most bundled judgments use the upper-case suffix.
-    pdf_files = sorted(p for p in pdf_dir.iterdir() if p.is_file() and p.suffix.lower() == ".pdf")
-    print(f"Found {len(pdf_files)} PDF(s) in {pdf_dir}")
-    for pdf_file in pdf_files:
-        try:
-            extracted = extract_pdf(pdf_file)
-            text = extracted["full_text"]
-        except Exception as exc:  # noqa: BLE001 - one bad PDF must not stop the run
-            print(f"  skipped {pdf_file.name}: {type(exc).__name__}: {exc}")
+    from app.services.legal_index import INDEX_VERSION, case_snapshot
+    for case in case_snapshot(pdf_dir):
+        previous = CorpusDocument.query.filter_by(source_type="local_pdf", source_id=case["case_id"]).one_or_none()
+        metadata = (previous.metadata_json or {}) if previous else {}
+        current_version = f"{INDEX_VERSION}:{model_registry.sentence_model_name()}:"
+        if (previous and metadata.get("variants") == case["variants"]
+                and metadata.get("index_version", "").startswith(current_version)):
+            yield {"source_type": "local_pdf", "source_id": case["case_id"], "title": case["title"][:500],
+                   "full_text": previous.full_text, "keywords": previous.keywords, "citations": previous.citations,
+                   "metadata_json": {**metadata, **case}}
             continue
-        if not text:
-            continue
-        title = extracted["title"]
-        # extract_pdf falls back to the first text line when no "X v. Y" line
-        # exists; for bilingual statute PDFs that line is legacy-font Hindi
-        # mojibake, so use the file name instead.
-        if not re.search(r"\bv(?:s|\.)?(?:\s+|$)", title, re.I):
-            title = pdf_file.stem.replace("_", " ").replace("-", " ").strip().title()
+        pdf = pdf_dir / case["file_name"]
+        extracted = extract_pdf(pdf)
+        header = "\n".join(page["text"][:800] for page in extracted["pages"][:2])
+        court = re.search(r"(?im)^([^\n]{0,70}(?:supreme court of india|high court)[^\n]{0,70})$", header)
+        origin = re.search(r"https?://(?:www\.)?indiankanoon\.org/doc/\d+/?", header)
         yield {
-            "source_type": "local_pdf",
-            "source_id": pdf_file.name,
-            "title": title[:500],
-            "full_text": text,
-            "summary": None,
-            "keywords": extracted["keywords"][:40],
-            "citations": extracted["citations"],
-            "metadata_json": {"pdf_path": str(pdf_file)},
+            "source_type": "local_pdf", "source_id": case["case_id"], "title": case["title"][:500],
+            "full_text": extracted["full_text"], "pages": extracted["pages"],
+            "keywords": extracted["keywords"][:40], "citations": extracted["citations"],
+            "metadata_json": {**case, "court": court[1].strip() if court else None,
+                              "source_url": origin[0] if origin else None},
         }
 
 
@@ -115,14 +110,8 @@ def _upsert_document(domain: str, payload: dict) -> CorpusDocument:
         doc.summary = payload.get("summary")
         doc.keywords = payload.get("keywords") or []
         doc.citations = payload.get("citations") or []
-        doc.metadata_json = payload.get("metadata_json") or {}
-        CorpusChunk.query.filter_by(corpus_document_id=doc.id).delete()
+        doc.metadata_json = {**(doc.metadata_json or {}), **(payload.get("metadata_json") or {})}
     return doc
-
-
-def _build_chunks(text: str, chunk_size: int, chunk_overlap: int) -> list[str]:
-    from app.services.legal_pipeline import chunk_text
-    return [item["text"] for item in chunk_text(text, chunk_size, chunk_overlap)]
 
 
 def main():
@@ -132,23 +121,12 @@ def main():
     parser.add_argument("--hf-split", default="train")
     parser.add_argument("--pdf-dir", default=None, help="Directory containing PDF files")
     parser.add_argument("--limit", type=int, default=None, help="Optional row limit for HF dataset")
-    parser.add_argument("--chunk-size", type=int, default=900)
-    parser.add_argument("--chunk-overlap", type=int, default=150)
-    parser.add_argument("--reset-domain", action="store_true", help="Delete existing corpus rows in this domain first")
     args = parser.parse_args()
+
+    from app.services.legal_index import index_document, rebuild_public_graph
 
     app = create_app()
     with app.app_context():
-        if args.reset_domain:
-            docs = CorpusDocument.query.filter_by(domain=args.domain).all()
-            doc_ids = [d.id for d in docs]
-            if doc_ids:
-                CorpusChunk.query.filter(CorpusChunk.corpus_document_id.in_(doc_ids)).delete(synchronize_session=False)
-            CorpusDocument.query.filter_by(domain=args.domain).delete(synchronize_session=False)
-            db.session.commit()
-            print(f"Reset done for domain={args.domain}")
-
-        sentence_model = model_registry.get_sentence_model()
         total_docs = 0
         total_chunks = 0
 
@@ -165,27 +143,19 @@ def main():
                 doc = _upsert_document(args.domain, payload)
                 db.session.flush()  # ensure doc.id
 
-                chunks = _build_chunks(doc.full_text, args.chunk_size, args.chunk_overlap)
-                if not chunks:
-                    continue
-                vectors = sentence_model.encode(chunks, convert_to_numpy=True)
-
-                for idx, (chunk_text, vector) in enumerate(zip(chunks, vectors)):
-                    chunk = CorpusChunk(
-                        corpus_document_id=doc.id,
-                        chunk_index=idx,
-                        chunk_text=chunk_text,
-                        sentence_embedding=vector.tolist(),
-                        metadata_json={"domain": args.domain},
-                    )
-                    db.session.add(chunk)
-                    total_chunks += 1
-
+                total_chunks += index_document(doc, payload.get("pages") or [], model_registry)
+                if doc.source_type == "local_pdf":
+                    filenames = [item["file_name"] for item in payload["metadata_json"]["variants"]]
+                    for predecessor in CorpusDocument.query.filter(
+                        CorpusDocument.source_type == "local_pdf", CorpusDocument.source_id.in_(filenames),
+                        CorpusDocument.id != doc.id,
+                    ):
+                        predecessor.metadata_json = {**(predecessor.metadata_json or {}),
+                                                     "superseded_by": str(doc.id)}
                 total_docs += 1
-                if total_docs % 25 == 0:
-                    db.session.commit()
-                    print(f"Processed docs={total_docs}, chunks={total_chunks}")
+                db.session.commit()
 
+        rebuild_public_graph()
         db.session.commit()
         print(f"Completed. docs={total_docs}, chunks={total_chunks}, domain={args.domain}")
 

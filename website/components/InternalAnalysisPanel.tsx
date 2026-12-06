@@ -39,11 +39,13 @@ export default function InternalAnalysisPanel({ documentId }: InternalAnalysisPa
   }, [documentId]);
 
   const retryAnalysis = async () => {
-    if (!documentId) return;
+    if (!documentId || !window.confirm("Send selected excerpts to Google Gemini to generate this report?")) return;
     setLoading(true);
     setError(null);
     try {
-      const response = await apiFetch<{ analysis: AnalysisResult }>(`/api/ocr/internal-analysis/${documentId}?force=1`);
+      const response = await apiFetch<{ analysis: AnalysisResult }>(`/api/ocr/internal-analysis/${documentId}`, {
+        method: 'POST', body: JSON.stringify({ consent: true }),
+      });
       setAnalysis(response.analysis);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not retry the Gemini report');
@@ -66,7 +68,7 @@ export default function InternalAnalysisPanel({ documentId }: InternalAnalysisPa
       <div className="glass-card rounded-2xl p-6 h-full flex flex-col items-center justify-center text-center">
         <div className="w-12 h-12 border-2 border-[#242c3a] border-t-[#29b6f6] rounded-full animate-spin mb-5" />
         <p className="text-[#e8edf2] text-sm font-bold font-[var(--font-heading)] tracking-wide">Deconstructing Logic Chains...</p>
-        <p className="text-[11px] text-[#6b7a8d] mt-2 font-[var(--font-mono)] uppercase tracking-widest">Warming up neural pathways</p>
+        <p className="text-[11px] text-[#6b7a8d] mt-2 font-[var(--font-mono)] uppercase tracking-widest">Loading review signals</p>
       </div>
     );
   }
@@ -117,7 +119,7 @@ export default function InternalAnalysisPanel({ documentId }: InternalAnalysisPa
         )}
         {analysis.analysis_mode === 'deterministic' && (
           <button onClick={retryAnalysis} className="rounded-lg border border-[#29b6f6]/40 px-3 py-2 text-xs font-semibold text-[#29b6f6] hover:bg-[#29b6f6]/10">
-            Retry Gemini report
+            Generate Gemini report
           </button>
         )}
       </div>

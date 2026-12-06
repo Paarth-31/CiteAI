@@ -14,7 +14,8 @@ PostgreSQL features used per model:
 """
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import datetime, timezone
+import uuid
 
 from sqlalchemy import Index, UniqueConstraint, text
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB, TSVECTOR, UUID
@@ -41,7 +42,7 @@ class User(db.Model):
                               server_default=text("NOW()"), nullable=False)
     updated_at    = db.Column(db.DateTime(timezone=True),
                               server_default=text("NOW()"),
-                              onupdate=datetime.utcnow)
+                              onupdate=lambda: datetime.now(timezone.utc))
 
     __table_args__ = (
         Index("ix_users_email", "email"),   # fast login lookup
@@ -66,6 +67,16 @@ class User(db.Model):
 # ─────────────────────────────────────────────────────────────────────────────
 # MAIN DATABASE  (bind = None  →  citeai_main)
 # ─────────────────────────────────────────────────────────────────────────────
+
+class AuthSession(db.Model):
+    __bind_key__ = "auth"
+    __tablename__ = "auth_sessions"
+
+    id = db.Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    user_id = db.Column(UUID(as_uuid=True), db.ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    expires_at = db.Column(db.DateTime(timezone=True), nullable=False, index=True)
+    persistent = db.Column(db.Boolean, nullable=False, default=True)
+
 
 class BaselineCase(db.Model):
     """Pre-seeded legal cases from backend resources.
@@ -120,6 +131,7 @@ class Document(db.Model):
     id          = db.Column(UUID(as_uuid=True), primary_key=True,
                              server_default=text("gen_random_uuid()"))
     title       = db.Column(db.String(255), nullable=False)
+    storage_key = db.Column(db.String(255), nullable=True, unique=True)
     file_url    = db.Column(db.String(512), nullable=False)
     file_size   = db.Column(db.Integer,     nullable=False)
     status      = db.Column(db.String(50),  nullable=False,
@@ -142,7 +154,7 @@ class Document(db.Model):
     upload_date = db.Column(db.DateTime(timezone=True), server_default=text("NOW()"), nullable=False)
     created_at  = db.Column(db.DateTime(timezone=True), server_default=text("NOW()"), nullable=False)
     updated_at  = db.Column(db.DateTime(timezone=True), server_default=text("NOW()"),
-                             onupdate=datetime.utcnow)
+                             onupdate=lambda: datetime.now(timezone.utc))
 
     # user_id is a UUID string referencing citeai_auth.users.id
     # No FK constraint because cross-database FKs are not supported in PostgreSQL
@@ -172,10 +184,25 @@ class Document(db.Model):
 
     def update_status(self, new_status: str) -> None:
         self.status     = new_status
-        self.updated_at = datetime.utcnow()
+        self.updated_at = datetime.now(timezone.utc)
 
     def __repr__(self) -> str:
         return f"<Document {self.title} [{self.status}]>"
+
+
+class DocumentJob(db.Model):
+    __tablename__ = "document_jobs"
+
+    id = db.Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    document_id = db.Column(UUID(as_uuid=True), db.ForeignKey("documents.id", ondelete="CASCADE"), nullable=False)
+    action = db.Column(db.String(16), nullable=False)
+    status = db.Column(db.String(16), nullable=False)
+    force = db.Column(db.Boolean, nullable=False, default=False)
+    attempts = db.Column(db.Integer, nullable=False, default=0)
+    result = db.Column(JSONB)
+    error = db.Column(db.String(250))
+    created_at = db.Column(db.DateTime(timezone=True), nullable=False, server_default=text("now()"))
+    started_at = db.Column(db.DateTime(timezone=True))
 
 
 class Citation(db.Model):
@@ -208,7 +235,7 @@ class Citation(db.Model):
 
     created_at = db.Column(db.DateTime(timezone=True), server_default=text("NOW()"))
     updated_at = db.Column(db.DateTime(timezone=True), server_default=text("NOW()"),
-                            onupdate=datetime.utcnow)
+                            onupdate=lambda: datetime.now(timezone.utc))
 
     __table_args__ = (
         Index("ix_citations_document_id", "document_id"),
@@ -246,7 +273,7 @@ class CorpusDocument(db.Model):
     updated_at = db.Column(
         db.DateTime(timezone=True),
         server_default=text("NOW()"),
-        onupdate=datetime.utcnow,
+        onupdate=lambda: datetime.now(timezone.utc),
     )
 
     chunks = db.relationship(
@@ -326,7 +353,7 @@ class Chat(db.Model):
                              nullable=True)
     created_at  = db.Column(db.DateTime(timezone=True), server_default=text("NOW()"), nullable=False)
     updated_at  = db.Column(db.DateTime(timezone=True), server_default=text("NOW()"),
-                             onupdate=datetime.utcnow)
+                             onupdate=lambda: datetime.now(timezone.utc))
 
     messages = db.relationship("Message", backref="chat", lazy=True,
                                 cascade="all, delete-orphan",
@@ -353,7 +380,7 @@ class Message(db.Model):
 
     created_at = db.Column(db.DateTime(timezone=True), server_default=text("NOW()"), nullable=False)
     updated_at = db.Column(db.DateTime(timezone=True), server_default=text("NOW()"),
-                            onupdate=datetime.utcnow)
+                            onupdate=lambda: datetime.now(timezone.utc))
 
     __table_args__ = (
         Index("ix_messages_chat_id", "chat_id"),

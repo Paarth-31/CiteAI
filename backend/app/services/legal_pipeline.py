@@ -237,7 +237,8 @@ def retrieve_and_score(text: str, title: str, keywords: list[str], internal: dic
     from sqlalchemy import or_
     query_rows = (session.query(corpus_chunk, corpus_document, distance)
             .join(corpus_document, corpus_chunk.corpus_document_id == corpus_document.id)
-            .filter(corpus_document.domain == "legal"))
+            .filter(corpus_document.domain == "legal",
+                    corpus_document.metadata_json["superseded_by"].astext.is_(None)))
     owner_filter = corpus_document.metadata_json["owner_user_id"].astext == owner_id if owner_id else False
     rows = (query_rows.filter(or_(corpus_document.source_type != "manual", owner_filter))
             .order_by(distance.asc()).limit(max(top_k * 6, 30)).all())
@@ -387,7 +388,7 @@ def retrieve_cited_case_passages(citations: list[dict[str, Any]], query: str, re
 
 
 def build_citation_evidence(document_title: str, document_text: str,
-                            graph: dict[str, Any], node: dict[str, Any], registry) -> dict[str, Any]:
+                            graph: dict[str, Any], node: dict[str, Any], registry, *, external: bool = True) -> dict[str, Any]:
     """Return a quoted judgment passage, or the uploaded document's citation mention."""
     citation_title = str(node.get("title") or "")
     local_graph = {"nodes": [node], "edges": [edge for edge in graph.get("edges", [])
@@ -400,7 +401,7 @@ def build_citation_evidence(document_title: str, document_text: str,
                 "article_refs": _unique(re.findall(_ARTICLE_PATTERN, citing_excerpt, flags=re.I)),
                 "pdf_url": None}
     token = os.getenv("INDIAN_KANOON_API_TOKEN", "").strip()
-    if not token or not citation_title:
+    if not external or not token or not citation_title:
         return fallback
     try:
         source = _load_cited_case(citation_title, token)
@@ -424,54 +425,8 @@ def build_citation_evidence(document_title: str, document_text: str,
 
 
 def _gemini_text(prompt: str, *, json_response: bool = False) -> str:
-    key = os.getenv("GEMINI_API_KEY", "").strip()
-    if not key:
-        raise RuntimeError("GEMINI_API_KEY is not configured")
-    from google import genai
-    import time
-
-    client = genai.Client(api_key=key, http_options={"timeout": 60000})
-    # Gemini 2.5 can consume a small output allowance on hidden thinking even
-    # for a short answer. This is an evidence-only task, so disable thinking.
-    config = {"temperature": 0.1, "max_output_tokens": 4096,
-              "thinking_config": {"thinking_budget": 0}}
-    if json_response:
-        config["response_mime_type"] = "application/json"
-    primary = os.getenv("GEMINI_MODEL", "gemini-2.5-flash").strip() or "gemini-2.5-flash"
-    fallback = os.getenv("GEMINI_FALLBACK_MODEL", "gemini-2.5-flash-lite").strip()
-    models = list(dict.fromkeys([primary, fallback] if fallback else [primary]))
-    last_error: Exception | None = None
-    try:
-        for model_index, model in enumerate(models):
-            attempts = 2 if model_index == 0 else 1
-            for attempt in range(attempts):
-                try:
-                    response = client.models.generate_content(model=model, contents=prompt, config=config)
-                    if response.candidates and str(response.candidates[0].finish_reason).endswith("MAX_TOKENS"):
-                        response = client.models.generate_content(
-                            model=model, contents=prompt,
-                            config={**config, "max_output_tokens": 8192},
-                        )
-                    if response.candidates and str(response.candidates[0].finish_reason).endswith("MAX_TOKENS"):
-                        raise RuntimeError("Gemini output exceeded the response budget; try a narrower question.")
-                    if not response.text:
-                        raise RuntimeError("Gemini returned no text")
-                    return response.text.strip()
-                except Exception as exc:
-                    status = getattr(exc, "code", None)
-                    transient = status in {500, 502, 503, 504} or type(exc).__name__ in {
-                        "ConnectError", "ConnectTimeout", "ReadTimeout", "TimeoutException",
-                    }
-                    if not transient:
-                        raise
-                    last_error = exc
-                    if attempt + 1 < attempts:
-                        time.sleep(1)
-        if last_error is not None:
-            raise last_error
-        raise RuntimeError("Gemini did not return a response")
-    finally:
-        client.close()
+    from .gemini import generate
+    return generate(prompt, json_response=json_response).text
 
 
 def answer_document_question(text: str, query: str, title: str, registry,

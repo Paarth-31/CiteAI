@@ -133,7 +133,7 @@ def init_extensions(app: Flask) -> None:
             r"/api/*": {
                 "origins":           origins,
                 "methods":           ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
-                "allow_headers":     ["Content-Type", "Authorization", "X-Requested-With"],
+                "allow_headers":     ["Content-Type", "Authorization", "X-Requested-With", "X-CSRF-TOKEN"],
                 "supports_credentials": True,
             }
         },
@@ -141,6 +141,20 @@ def init_extensions(app: Flask) -> None:
 
     model_registry.init_app(app)
     from . import models  # noqa: F401
+
+    @jwt.token_in_blocklist_loader
+    def _session_revoked(_header, payload):
+        from datetime import datetime, timezone
+        from uuid import UUID
+        from .models import AuthSession
+
+        try:
+            session_id = UUID(payload["sid"])
+        except (KeyError, TypeError, ValueError):
+            return True
+        session = db.session.get(AuthSession, session_id)
+        return (session is None or str(session.user_id) != payload.get("sub")
+                or session.expires_at <= datetime.now(timezone.utc))
 
     @jwt.user_lookup_loader
     def _load_user(_jwt_header, jwt_data):

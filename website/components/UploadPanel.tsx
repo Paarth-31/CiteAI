@@ -3,7 +3,7 @@
 import React, { useState, useRef } from 'react';
 import { Upload, FileText, Check, AlertCircle, X } from 'lucide-react';
 import { useAuth } from '@/components/contexts/AuthContext';
-import { apiFetch } from '@/lib/api';
+import { apiFetch, runDocumentJob } from '@/lib/api';
 
 interface UploadPanelProps {
   onUploadComplete?: (documentId: string, mode: 'analysis' | 'database') => void;
@@ -100,7 +100,7 @@ export default function UploadPanel({ onUploadComplete, onClose }: UploadPanelPr
       setIsUploading(false);
       setIsAnalyzing(true);
 
-      await apiFetch(mode === 'database' ? `/api/documents/${docId}/add-to-db` : `/api/ocr/process/${docId}`, { method: 'POST' });
+      await runDocumentJob(mode === 'database' ? `/api/documents/${docId}/add-to-db` : `/api/ocr/process/${docId}`);
       setIsAnalyzing(false);
       setSuccess(true);
 

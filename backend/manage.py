@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import click
-from flask.cli import FlaskGroup
+from flask.cli import FlaskGroup, with_appcontext
 
 from app import create_app
 from app.extensions import db
@@ -11,24 +11,41 @@ app = create_app()
 cli = FlaskGroup(create_app=create_app)
 
 
-@cli.command("seed")
-def seed_database() -> None:
-    """Seed the database with a demo user."""
-    from app.models import User
+@cli.command("worker")
+@click.option("--once", is_flag=True, help="Check the queue once and exit.")
+@with_appcontext
+def process_jobs(once: bool) -> None:
+    """Process durable OCR and index jobs."""
+    import time
+    from app.services.document_jobs import run_next_job
+    from app.services.file_storage import remove_queued_file
 
-    if User.query.first() is not None:
-        click.echo("Database already seeded.")
-        return
+    while True:
+        cleaned = remove_queued_file()
+        worked = run_next_job() or cleaned
+        db.session.remove()
+        if once:
+            return
+        if not worked:
+            time.sleep(1)
 
-    user = User(name="Demo User", email="demo@example.com")
-    user.set_password("password123")
-    db.session.add(user)
-    db.session.commit()
 
-    # BUG FIX: removed Document(user=user) - Document has no `user` relationship.
-    # Document.user_id is a plain string UUID column, not a relationship.
-    # Use init_db.py instead for full seeding including baseline cases.
-    click.echo(f"Demo user created: demo@example.com / password123 (id: {user.id})")
+@cli.command("check-gemini")
+@with_appcontext
+def check_gemini() -> None:
+    """Check configured Gemini models with a small synthetic prompt."""
+    from app.services.gemini import configured_models, generate
+
+    failed = False
+    for model in configured_models():
+        try:
+            result = generate("Reply with OK.", model_override=model)
+            click.echo(f"{model}: available ({result.model})")
+        except Exception as exc:
+            failed = True
+            click.echo(f"{model}: request failed ({getattr(exc, 'code', type(exc).__name__)})", err=True)
+    if failed:
+        raise click.ClickException("Check the API key, project access, model ID and quota.")
 
 
 @cli.command("warmup-models")
@@ -56,8 +73,7 @@ def warmup_models() -> None:
 @cli.command("status")
 def status() -> None:
     """Print app config and loaded model status."""
-    click.echo(f"DATABASE_URI  : {app.config.get('SQLALCHEMY_DATABASE_URI', '-')}")
-    click.echo(f"AUTH_DB       : {app.config.get('SQLALCHEMY_BINDS', {}).get('auth', '-')}")
+    click.echo("Databases: main and auth PostgreSQL binds configured")
     click.echo(f"UPLOAD_FOLDER : {app.config.get('UPLOAD_FOLDER', '-')}")
     click.echo(f"MODEL_DEVICE  : {app.config.get('MODEL_DEVICE', 'auto')}")
     click.echo(f"LEGALBERT     : {app.config.get('LEGALBERT_MODEL_NAME', '-')}")
@@ -68,7 +84,8 @@ def status() -> None:
 
 # ``flask --app manage`` loads the ``app`` object, not the separate FlaskGroup
 # below. Expose the same project commands through both entry points.
-app.cli.add_command(seed_database)
+app.cli.add_command(process_jobs)
+app.cli.add_command(check_gemini)
 app.cli.add_command(warmup_models)
 app.cli.add_command(status)
 

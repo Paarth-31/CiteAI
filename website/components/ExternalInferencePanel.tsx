@@ -45,7 +45,7 @@ export default function ExternalInferencePanel({ documentId }: Props) {
       .catch(err => {
         if (controller.signal.aborted) return;
         console.error('External inference failed', err);
-        setError(err.message || 'Failed to execute global search protocol');
+        setError(err.message || 'Could not rank sources');
         showToast({ message: 'Global mapping failed', variant: 'error' });
       })
       .finally(() => setLoading(false));
@@ -66,7 +66,7 @@ export default function ExternalInferencePanel({ documentId }: Props) {
             </div>
             Global Data Validation
           </h2>
-          <p className="text-[#6b7a8d] text-xs mt-2 font-[var(--font-mono)] tracking-wide uppercase">Cross-referencing global database parameters.</p>
+          <p className="text-[#6b7a8d] text-xs mt-2 font-[var(--font-mono)] tracking-wide uppercase">Comparing relevant passages in the legal corpus.</p>
         </div>
         <div className="flex items-center gap-2">
           <button
@@ -100,7 +100,7 @@ export default function ExternalInferencePanel({ documentId }: Props) {
           >Apply</button>
         </div>
         {data && (
-          <div className={`text-[11px] ml-auto px-3 py-1.5 rounded-lg font-bold font-[var(--font-mono)] tracking-wider uppercase ${scoreBadgeColor}`}>Index Score: {(overall * 100).toFixed(1)}%</div>
+          <div className={`text-[11px] ml-auto px-3 py-1.5 rounded-lg font-bold font-[var(--font-mono)] tracking-wider uppercase ${scoreBadgeColor}`}>Retrieval score {(overall * 100).toFixed(1)}%</div>
         )}
         {loading && (
           <div className="flex items-center gap-2 text-[#29b6f6] ml-auto bg-[#29b6f6]/10 px-3 py-1.5 rounded-lg border border-[#29b6f6]/20">

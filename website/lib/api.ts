@@ -34,49 +34,23 @@ export interface ExternalInferenceResponse {
 
 type InferencePayload = ExternalInferenceResponse | { error: string };
 
-const API_BASE_URL = (process.env.NEXT_PUBLIC_API_BASE_URL || 'http://127.0.0.1:8000').replace(/\/$/, '');
-
-function tokenKey(name: 'access' | 'refresh') {
-  return `${name}_token`;
+function cookie(name: string): string | undefined {
+  if (typeof document === 'undefined') return undefined;
+  return document.cookie.split('; ').find((value) => value.startsWith(name + '='))?.slice(name.length + 1);
 }
 
-export function getAccessToken(): string | null {
-  if (typeof window === 'undefined') return null;
-  return localStorage.getItem(tokenKey('access')) ?? sessionStorage.getItem(tokenKey('access'));
-}
-
-export function getRefreshTokenValue(): string | null {
-  if (typeof window === 'undefined') return null;
-  return localStorage.getItem(tokenKey('refresh')) ?? sessionStorage.getItem(tokenKey('refresh'));
-}
-
-export function storeTokens(accessToken: string, refreshToken?: string, remember = true) {
-  if (typeof window === 'undefined') return;
-  const storage = remember ? localStorage : sessionStorage;
-  storage.setItem(tokenKey('access'), accessToken);
-  if (refreshToken) storage.setItem(tokenKey('refresh'), refreshToken);
-  const other = remember ? sessionStorage : localStorage;
-  other.removeItem(tokenKey('access'));
-  if (refreshToken) other.removeItem(tokenKey('refresh'));
-}
-
-export function moveTokensToSession() {
-  if (typeof window === 'undefined') return;
-  const access = localStorage.getItem(tokenKey('access'));
-  const refresh = localStorage.getItem(tokenKey('refresh'));
-  if (access) sessionStorage.setItem(tokenKey('access'), access);
-  if (refresh) sessionStorage.setItem(tokenKey('refresh'), refresh);
-  localStorage.removeItem(tokenKey('access'));
-  localStorage.removeItem(tokenKey('refresh'));
-}
-
-export function clearTokens() {
+export function clearLegacyTokens() {
   if (typeof window === 'undefined') return;
   for (const storage of [localStorage, sessionStorage]) {
-    storage.removeItem(tokenKey('access'));
-    storage.removeItem(tokenKey('refresh'));
+    storage.removeItem('access_token');
+    storage.removeItem('refresh_token');
   }
-  window.dispatchEvent(new Event('citeai:session-expired'));
+}
+
+function csrfHeader(headers: Headers, path: string) {
+  const refresh = path === '/api/auth/refresh' || path === '/api/auth/logout';
+  const value = cookie(refresh ? 'csrf_refresh_token' : 'csrf_access_token');
+  if (value) headers.set('X-CSRF-TOKEN', value);
 }
 
 async function fetchWithTimeout(path: string, init: RequestInit): Promise<Response> {
@@ -84,10 +58,10 @@ async function fetchWithTimeout(path: string, init: RequestInit): Promise<Respon
   const abort = () => controller.abort(init.signal?.reason);
   if (init.signal?.aborted) abort();
   else init.signal?.addEventListener('abort', abort, { once: true });
-  const longRequest = /\/api\/(ocr|inference)\//.test(path) || path.endsWith('/add-to-db');
+  const longRequest = /\/api\/(ocr|inference)\//.test(path) || path.endsWith('/add-to-db') || path.endsWith('/cite-violations');
   const timer = setTimeout(() => controller.abort(new DOMException('Request timed out. Please retry.', 'TimeoutError')), longRequest ? 300000 : 20000);
   try {
-    return await fetch(`${API_BASE_URL}${path}`, { ...init, signal: controller.signal });
+    return await fetch(path, { ...init, credentials: 'same-origin', signal: controller.signal });
   } catch (error) {
     if (error instanceof TypeError) throw new Error('Cannot reach the backend. Check that Flask is running and retry.');
     throw error;
@@ -97,50 +71,39 @@ async function fetchWithTimeout(path: string, init: RequestInit): Promise<Respon
   }
 }
 
-let refreshInFlight: Promise<string | null> | null = null;
+let refreshInFlight: Promise<boolean> | null = null;
 
-async function renewAccessToken(): Promise<string | null> {
+async function renewAccessToken(): Promise<boolean> {
   if (refreshInFlight) return refreshInFlight;
-  const refreshToken = getRefreshTokenValue();
-  if (!refreshToken) return null;
+  if (!cookie('csrf_refresh_token')) return false;
+  const headers = new Headers();
+  csrfHeader(headers, '/api/auth/refresh');
   refreshInFlight = (async () => {
-    const response = await fetchWithTimeout('/api/auth/refresh', {
-      method: 'POST', headers: { Authorization: `Bearer ${refreshToken}` },
-    });
-    if (response.status === 401 || response.status === 422) {
-      if (getRefreshTokenValue() === refreshToken) clearTokens();
-      return null;
-    }
-    const body = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(body.error || body.msg || 'Session renewal failed. Please retry.');
-    if (typeof body.accessToken !== 'string' || !body.accessToken) throw new Error('Invalid session renewal response.');
-    // A logout or another login during the request must not resurrect this session.
-    if (getRefreshTokenValue() !== refreshToken) return null;
-    storeTokens(body.accessToken, refreshToken, Boolean(localStorage.getItem('refresh_token')));
-    return body.accessToken as string;
+    const response = await fetchWithTimeout('/api/auth/refresh', { method: 'POST', headers });
+    if (response.status === 401 || response.status === 422) return false;
+    if (!response.ok) throw new Error('Session renewal failed. Please retry.');
+    return true;
   })().finally(() => { refreshInFlight = null; });
   return refreshInFlight;
 }
 
 export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise<T> {
   const headers = new Headers(init.headers);
-  if (!(init.body instanceof FormData) && !headers.has('Content-Type')) {
+  if (init.body && !(init.body instanceof FormData) && !headers.has('Content-Type')) {
     headers.set('Content-Type', 'application/json');
   }
-  const accessToken = getAccessToken();
-  if (accessToken && !headers.has('Authorization')) headers.set('Authorization', `Bearer ${accessToken}`);
-
+  const changesState = !['GET', 'HEAD', 'OPTIONS'].includes((init.method || 'GET').toUpperCase());
+  if (changesState) csrfHeader(headers, path);
+  const initialCsrf = cookie('csrf_access_token');
   let response = await fetchWithTimeout(path, { ...init, headers });
-  const canRefresh = !new Headers(init.headers).has('Authorization') && !/^\/api\/auth\/(login|register|refresh|logout)$/.test(path);
+  const canRefresh = !/^\/api\/auth\/(login|register|refresh|logout)$/.test(path);
   if (response.status === 401 && canRefresh && !init.signal?.aborted) {
-    // Another simultaneous request may already have renewed the token.
-    const currentToken = getAccessToken();
-    const renewed = currentToken && currentToken !== accessToken ? currentToken : await renewAccessToken();
-    if (renewed) {
-      headers.set('Authorization', `Bearer ${renewed}`);
+    const currentCsrf = cookie('csrf_access_token');
+    if ((currentCsrf && currentCsrf !== initialCsrf) || await renewAccessToken()) {
+      if (changesState) csrfHeader(headers, path);
       response = await fetchWithTimeout(path, { ...init, headers });
-    } else {
-      throw new Error('Your session has expired. Please sign in again.');
+    } else if (typeof window !== 'undefined') {
+      window.dispatchEvent(new Event('citeai:session-expired'));
     }
   }
   const payload = await response.json().catch(() => ({}));
@@ -170,4 +133,18 @@ export async function fetchExternalInference(
   return { ...legal, document_id: response.document_id, top_k: response.top_k };
 }
 
-export { API_BASE_URL };
+type Job = { id: string; status: 'queued' | 'running' | 'completed' | 'failed'; error: string | null };
+
+export async function runDocumentJob(path: string): Promise<void> {
+  const started = await apiFetch<{ job?: Job }>(path, { method: 'POST' });
+  if (!started.job) return;
+  let job = started.job;
+  const deadline = Date.now() + 20 * 60_000;
+  while (job.status === 'queued' || job.status === 'running') {
+    if (Date.now() >= deadline) throw new Error('Processing is still pending. Check the document or restart the worker.');
+    await new Promise<void>((resolve) => setTimeout(resolve, 1200));
+    const update: { job: Job } = await apiFetch('/api/documents/jobs/' + job.id);
+    job = update.job;
+  }
+  if (job.status === 'failed') throw new Error(job.error || 'Document processing failed.');
+}

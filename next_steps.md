@@ -1,30 +1,27 @@
-# Run CiteAI in separate terminals
+# Run CiteAI locally
 
-Complete the one-time setup in [README.md](./README.md) first. Keep these terminals open while using the application.
+Complete the [quick start](README.md) first. Start the database from the repository root with `docker compose up -d --wait`. Use an existing PostgreSQL service if your backend environment points to it.
 
-## Terminal 1 — PostgreSQL
-
-For the native PostgreSQL 16 cluster on this machine:
+## Terminal 1 · Flask API
 
 ```bash
-sudo pg_ctlcluster 16 main start
-pg_isready -h 127.0.0.1 -p 5432
+cd backend
+uv run --locked --extra models flask --app manage run --host 127.0.0.1 --port 8000
 ```
 
-If you set up the Docker database instead, run `docker start citeai-postgres` in this terminal and check it with `pg_isready -h 127.0.0.1 -p 5432`.
-
-## Terminal 2 — Flask backend
+## Terminal 2 · OCR and indexing worker
 
 ```bash
-cd /home/paarth/Projects/CiteAI/IML/CiteAI-latest
-bash backend/start_server.sh
+cd backend
+uv run --locked --extra models flask --app manage worker
 ```
 
-## Terminal 3 — Next.js website
+## Terminal 3 · Next.js
 
 ```bash
-cd /home/paarth/Projects/CiteAI/IML/CiteAI-latest/website
+cd website
+npm ci --no-audit
 npm run dev -- --port 3000
 ```
 
-Open <http://localhost:3000>. The API runs at <http://127.0.0.1:8000>.
+Open [localhost:3000](http://localhost:3000). If a document stays queued, check that the worker uses the same database and private upload folder as Flask.

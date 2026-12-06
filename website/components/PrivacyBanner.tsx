@@ -27,7 +27,7 @@ export default function PrivacyBanner() {
             </div>
             <div className="flex items-center gap-1.5">
               <Check size={14} className="text-[#29b6f6] flex-shrink-0" />
-              <span>Gemini receives selected text for AI answers</span>
+              <span>Gemini receives selected excerpts for AI answers and the full PDF for Cite Violations.</span>
             </div>
             <div className="flex items-center gap-1.5">
               <Check size={14} className="text-[#29b6f6] flex-shrink-0" />

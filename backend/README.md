@@ -1,161 +1,20 @@
-# CiteAI Backend Service
+# CiteAI API and worker
 
-This folder contains the Flask backend that powers authentication, document storage, citation management and chat persistence for the CiteAI platform.
+See the [repository quick start](../README.md#quick-start). Install with `uv sync --locked --extra models`. Database changes go in `migrations/auth` or `migrations/main` and are applied by `python init_db.py`.
 
-For startup commands, see [Bootup.md](../Bootup.md). The canonical execution path is [legal_pipeline.py](./app/services/legal_pipeline.py): OCR/text extraction → graph and embedding materialization → InLegalBERT and sentence-transformer inference → internal review → pgvector retrieval and transparent scoring.
+## API contracts
 
-## Prerequisites
+The browser uses same-origin HttpOnly session cookies. State-changing requests send the corresponding `csrf_access_token` or `csrf_refresh_token` cookie value in `X-CSRF-TOKEN`. Command-line clients may send `client: "cli"` to `POST /api/auth/login` to receive bearer tokens. Send the refresh token to `POST /api/auth/logout` to revoke the session.
 
-- Python 3.11+
-- PostgreSQL 15+ with the `pgvector` extension
-- Virtual environment tooling (`venv`, `conda`, etc.)
+- `POST /api/documents/upload` accepts a PDF. Use the returned owner-protected `fileUrl` to view it.
+- `POST /api/ocr/process/<document_id>` queues full analysis, and `POST /api/documents/<document_id>/add-to-db` queues indexing. Poll `GET /api/documents/jobs/<job_id>` for status and result.
+- `POST /api/ocr/query/<document_id>` takes `query`, `mode` (`vector`, `graph`, or `hybrid`), optional history, and `use_gemini: true` with `consent: true` for generation. The default is local retrieval.
+- `GET /api/ocr/internal-analysis/<document_id>` retrieves available analysis. Send a separate POST with `consent: true` to generate the Gemini report.
+- `POST /api/cite-violations` accepts a multipart `file` and `consent=true`. It enforces upload and page limits before sending the PDF to Gemini.
+- `GET /health` reports service status and loaded encoders. Run `flask --app manage check-gemini` for an explicit provider check.
 
-For scanned PDFs, install the system `tesseract-ocr` package as well. Embedded
-PDF text is always attempted before the page-image OCR fallback.
+## Data model
 
-Set `GEMINI_API_KEY` in `backend/.env` to enable passage-grounded document Q&A
-and the detailed internal report. `GEMINI_MODEL` defaults to `gemini-2.5-flash`;
-the Python SDK is included in `requirements.txt`. With no key, deterministic
-internal review still runs, but chat Q&A returns a configuration error.
+PostgreSQL stores shared and owner-scoped passages. The indexer writes stable page-relative evidence IDs, case aliases, and bounded evidence relationships. Local document storage uses server-generated keys. The worker claims queued jobs using row and advisory locks. An interrupted worker job can be recovered after ten minutes. Failed file cleanup can be retried while the document stays unavailable through the API.
 
-The upload screen offers two paths after saving a PDF:
-
-- **Analyze document**: `POST /api/ocr/process/<id>` performs OCR, citations,
-  embeddings, internal review, and corpus retrieval. It backfills old documents
-  that have OCR/graph data but are missing downstream artifacts.
-- **Add to db**: `POST /api/documents/<id>/add-to-db` performs OCR (including
-  scanned-page Tesseract fallback), embeds chunks, and saves them to
-  `corpus_documents`/`corpus_chunks` plus the owner's searchable `documents`
-  row. It does not create citation graph nodes or citation rows. Manual corpus
-  documents are owner-scoped and are removed when the upload is deleted.
-
-## Quick start
-
-1. Copy `.env.example` to `.env` and update the connection string and secret key:
-
-   ```bash
-   cp .env.example .env
-   ```
-
-2. Install dependencies and run the development server:
-
-   ```bash
-   python -m venv .venv
-   .venv\Scripts\activate  # Windows PowerShell
-   pip install -r requirements.txt
-   python init_db.py
-   bash start_server.sh
-   ```
-
-   The API will be available at `http://127.0.0.1:8000`.
-
-3. (Optional) Seed demo data:
-
-   ```bash
-   flask seed
-   ```
-
-Set `CORS_ORIGINS` in `.env` if the frontend runs on a different origin (comma-separated list, defaults to local Next.js dev URLs).
-
-## Project structure
-
-```
-backend/
-├── app/
-│   ├── __init__.py          # Application factory
-│   ├── config.py            # Environment specific settings
-│   ├── extensions.py        # SQLAlchemy, JWT, Bcrypt instances
-│   ├── models/              # SQLAlchemy models
-│   ├── routes/              # Blueprint routes (auth, documents, chats, ...)
-│   ├── schemas/             # Response serializers
-│   └── services/            # Business logic helpers
-├── manage.py                # Flask CLI entry point
-├── requirements.txt         # Python dependencies
-└── README.md
-```
-
-## Database initialisation
-
-`python init_db.py` is the supported bootstrap command. It creates the main and
-auth schemas separately, enables PostgreSQL extensions, creates vector/FTS
-indexes, and seeds backend corpus fixtures. Do not use the historical Alembic
-chain: it predates the split auth database and UUID/pgvector schema.
-
-## Authentication
-
-Authentication relies on JWT access and refresh tokens returned by `/api/auth/login`. The frontend stores the `accessToken` for API requests and can call `/api/auth/refresh` to obtain a fresh token when required.
-
-## Available endpoints
-
-- `POST /api/auth/register`
-- `POST /api/auth/login`
-- `POST /api/auth/refresh`
-- `GET /api/auth/me`
-- `POST /api/auth/logout`
-- `GET /api/documents`
-- `POST /api/documents`
-- `POST /api/documents/upload`
-- `GET /api/documents/<id>`
-- `PUT /api/documents/<id>`
-- `DELETE /api/documents/<id>`
-- `POST /api/ocr/process/<id>` — complete extraction, embedding, analysis, and retrieval pipeline
-- `GET /api/ocr/internal-analysis/<id>`
-- `POST /api/ocr/query/<id>` — evidence-only query over persisted OCR text
-- `GET /api/ocr/citation-graph/<id>`
-- `POST /api/inference/similar/<id>`
-- `GET /api/inference/similar/<id>`
-- `GET /api/documents/<id>/citations`
-- `POST /api/documents/<id>/citations`
-- `DELETE /api/documents/<id>/citations/<citation_id>`
-- `GET /api/chats`
-- `POST /api/chats`
-- `GET /api/chats/<id>`
-- `POST /api/chats/<id>/messages`
-
-## Precompute corpus for fast demos
-
-To keep demo retrieval fast, preload your external corpus into PostgreSQL once,
-then query it via pgvector during inference.
-
-### 1) Where to keep files locally
-
-- Legal PDFs (Constitution, IPC, CrPC, etc.): `CiteAI/corpus/legal_pdfs/`
-- Bundled baseline material lives in `backend/resources/corpus/`.
-
-### 2) Apply schema + install dependencies
-
-```bash
-cd backend
-pip install -r requirements.txt
-python init_db.py
-```
-
-### 3) Preload Hugging Face corpus
-
-```bash
-cd backend
-python precompute_corpus.py --hf-dataset ninadn/indian-legal --hf-split train --domain legal
-```
-
-Use `--limit 1000` first for a quicker dry run.
-
-### 4) Preload local legal PDFs
-
-```bash
-cd backend
-python precompute_corpus.py --pdf-dir ../corpus/legal_pdfs --domain legal
-```
-
-### 5) Reset and rebuild one domain (optional)
-
-```bash
-cd backend
-python precompute_corpus.py --domain legal --reset-domain --hf-dataset ninadn/indian-legal --pdf-dir ../corpus/legal_pdfs
-```
-
-This fills:
-- `corpus_documents`: source metadata + full text
-- `corpus_chunks`: chunk text + `sentence_embedding` (pgvector)
-
-Your inference route (`POST /api/inference/similar/<document_id>`) then retrieves
-from these precomputed vectors first, which removes per-request FAISS rebuild cost.
+The example SQL schema documents the original tables. Use the initializer and numbered migrations to build a current database.

@@ -11,6 +11,7 @@ def register_blueprints(app: Flask) -> None:
     from .chats      import bp as chats_bp
     from .ocr        import bp as ocr_bp
     from .inference  import bp as inference_bp
+    from .providers  import bp as providers_bp
     from .search     import bp as search_bp      # ← new
 
     app.register_blueprint(auth_bp)
@@ -20,3 +21,4 @@ def register_blueprints(app: Flask) -> None:
     app.register_blueprint(ocr_bp)
     app.register_blueprint(inference_bp)
     app.register_blueprint(search_bp)            # ← new
+    app.register_blueprint(providers_bp)

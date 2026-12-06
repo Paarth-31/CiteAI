@@ -1,11 +1,11 @@
 "use client"
 
-/* eslint-disable @typescript-eslint/no-explicit-any */
 /* eslint-disable react-hooks/set-state-in-effect */
 
 import React, { useState, useRef, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { X, Upload, FileText, Loader2, AlertTriangle, CheckCircle2 } from 'lucide-react';
+import { apiFetch } from '@/lib/api';
 import ReactMarkdown from 'react-markdown';
 
 interface CiteViolationsModalProps {
@@ -14,6 +14,7 @@ interface CiteViolationsModalProps {
 }
 
 export default function CiteViolationsModal({ isOpen, onClose }: CiteViolationsModalProps) {
+  const [consent, setConsent] = useState(false);
   const [file, setFile] = useState<File | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [result, setResult] = useState<string | null>(null);
@@ -52,56 +53,28 @@ export default function CiteViolationsModal({ isOpen, onClose }: CiteViolationsM
     }
   };
 
-  const toBase64 = (file: File): Promise<string> => {
-    return new Promise((resolve, reject) => {
-      const reader = new FileReader();
-      reader.readAsDataURL(file);
-      reader.onload = () => {
-        const result = reader.result as string;
-        // Strip the data:application/pdf;base64, prefix
-        const base64Data = result.split(',')[1];
-        resolve(base64Data);
-      };
-      reader.onerror = (error) => reject(error);
-    });
-  };
-
   const handleAnalyze = async () => {
-    if (!file) return;
+    if (!file || !consent) return;
 
     setIsLoading(true);
     setError(null);
     setResult(null);
 
     try {
-      const base64Data = await toBase64(file);
-
-      const response = await fetch('/api/cite-violations', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          base64Data,
-          mimeType: file.type,
-        }),
-      });
-
-      const data = await response.json();
-
-      if (!response.ok) {
-        throw new Error(data.error || 'Failed to analyze the document.');
-      }
-
+      const form = new FormData();
+      form.set('file', file);
+      form.set('consent', String(consent));
+      const data = await apiFetch<{ result: string }>('/api/cite-violations', { method: 'POST', body: form });
       setResult(data.result);
-    } catch (err: any) {
-      setError(err.message || 'An unexpected error occurred.');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'An unexpected error occurred.');
     } finally {
       setIsLoading(false);
     }
   };
 
   const resetState = () => {
+    setConsent(false);
     setFile(null);
     setResult(null);
     setError(null);
@@ -181,7 +154,7 @@ export default function CiteViolationsModal({ isOpen, onClose }: CiteViolationsM
                     </div>
                     <div>
                       <p className="text-[#f0f4f8] font-medium font-[var(--font-sans)]">Click to upload or drag and drop</p>
-                      <p className="text-sm text-[#6b7a8d] mt-1 font-[var(--font-sans)]">PDF files only (Max 20MB)</p>
+                      <p className="text-sm text-[#6b7a8d] mt-1 font-[var(--font-sans)]">PDF files only · 10 MB default limit</p>
                     </div>
                   </div>
                 )}
@@ -194,11 +167,15 @@ export default function CiteViolationsModal({ isOpen, onClose }: CiteViolationsM
                 </div>
               )}
 
+              <label className="flex items-start gap-2 text-sm text-[#bfcada]">
+                <input type="checkbox" checked={consent} onChange={(event) => setConsent(event.target.checked)} />
+                I agree to send the full PDF to Google Gemini for this review.
+              </label>
               <button
                 onClick={handleAnalyze}
-                disabled={!file || isLoading}
+                disabled={!file || !consent || isLoading}
                 className={`w-full py-4 rounded-xl font-bold transition-all ${
-                  file && !isLoading
+                  file && consent && !isLoading
                     ? 'bg-gradient-to-r from-[#29b6f6] to-[#1a6fa3] hover:opacity-90 text-[#050a0e]'
                     : 'bg-[#1e2433] text-[#6b7a8d] cursor-not-allowed'
                 }`}
@@ -218,9 +195,9 @@ export default function CiteViolationsModal({ isOpen, onClose }: CiteViolationsM
                 </div>
               </div>
               <div className="text-center">
-                <h3 className="text-lg font-bold text-[#f0f4f8] mb-2 font-[var(--font-heading)]">Analyzing Violations...</h3>
+                <h3 className="text-lg font-bold text-[#f0f4f8] mb-2 font-[var(--font-heading)]">Reviewing the PDF…</h3>
                 <p className="text-[#6b7a8d] text-sm font-[var(--font-sans)]">
-                  Cross-referencing against Indian established laws.
+                  Looking for possible issues and supporting passages.
                 </p>
               </div>
             </div>

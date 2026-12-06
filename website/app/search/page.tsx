@@ -90,12 +90,10 @@ export default function SearchPage() {
         setFoundText(`${data.results?.length || 0} result${data.results?.length === 1 ? '' : 's'} on this page${data.has_more ? ' — more available' : ''}`);
         setHasMore(data.has_more);
       } else {
-        const response = await fetch('/api/indian-kanoon/search', {
+        const data = await apiFetch<{ docs?: SearchResult[]; categories?: [string, CategoryItem[]][]; found?: string }>('/api/indian-kanoon/search', {
           method: 'POST', headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ formInput: query, pagenum: page }),
         });
-        if (!response.ok) throw new Error(`Indian Kanoon search failed (${response.status})`);
-        const data = await response.json();
         const docs = Array.isArray(data.docs) ? data.docs : [];
         setResults(docs);
         setCategories(Array.isArray(data.categories) ? data.categories.map((cat: [string, CategoryItem[]]) => ({ name: cat[0], items: cat[1] || [] })) : []);
@@ -131,9 +129,8 @@ export default function SearchPage() {
 
     try {
       if (searchMode === 'kanoon') {
-        const response = await fetch(`/api/indian-kanoon/document/${encodeURIComponent(String(result.tid))}`);
-        if (!response.ok) throw new Error('Indian Kanoon document unavailable');
-        setDocumentDetails(await response.json());
+        const detail = await apiFetch<NonNullable<typeof documentDetails>>(`/api/indian-kanoon/document/${encodeURIComponent(String(result.tid))}`);
+        setDocumentDetails(detail);
       } else if (result.slug) {
         setDocumentDetails(await apiFetch(`/api/search/baseline/${encodeURIComponent(result.slug)}`));
       } else {

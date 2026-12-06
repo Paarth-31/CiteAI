@@ -4,6 +4,14 @@ from ..models import Document
 from .citation import citation_to_dict
 
 
+def document_file_url(document: Document) -> str | None:
+    if document.storage_key:
+        return f"/api/documents/{document.id}/file"
+    if document.file_url and document.file_url.startswith(("https://", "http://")):
+        return document.file_url
+    return None
+
+
 def document_to_dict(
     document: Document,
     *,
@@ -13,7 +21,7 @@ def document_to_dict(
     payload = {
         "id":         document.id,
         "title":      document.title,
-        "fileUrl":    document.file_url,
+        "fileUrl":    document_file_url(document),
         "fileSize":   document.file_size,
         "uploadDate": document.upload_date.isoformat() if document.upload_date else None,
         "status":     document.status,

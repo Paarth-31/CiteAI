@@ -8,6 +8,7 @@ from flask import current_app
 
 from ..extensions import db
 from ..models import Citation, Document
+from .legal_index import index_uploaded_document
 from .legal_pipeline import (
     build_citation_graph, build_embedding_material, chunk_text, extract_pdf,
     detailed_internal_analysis, internal_score, retrieve_and_score,
@@ -227,8 +228,6 @@ def run_document_pipeline(document: Document, file_path: Path, *, force: bool = 
     """Run every analysis stage exactly once and persist one coherent result."""
     from ..extensions import model_registry
     from ..models import CorpusChunk, CorpusDocument
-    document.update_status("processing")
-    db.session.commit()
     if document.ocr_text and not force and "citations" in (document.ocr_metadata or {}):
         old = document.ocr_metadata or {}
         ocr_result = {
@@ -256,7 +255,8 @@ def run_document_pipeline(document: Document, file_path: Path, *, force: bool = 
     citation_graph = build_citation_graph(ocr_result["title"], ocr_text, citations)
     chunks = chunk_text(ocr_text)
     embeddings = build_embedding_material(ocr_text, model_registry)
-    internal = detailed_internal_analysis(ocr_text, internal_score(chunks, model_registry))
+    internal = internal_score(chunks, model_registry)
+    internal["analysis_mode"] = "deterministic"
     external = retrieve_and_score(
         ocr_text, document.title, keywords, internal, model_registry, db.session,
         CorpusChunk, CorpusDocument, top_k, owner_id=document.user_id,
@@ -282,6 +282,7 @@ def run_document_pipeline(document: Document, file_path: Path, *, force: bool = 
         "chunks": [{key: value for key, value in chunk.items() if key != "text"} for chunk in chunks],
         "embedding": embeddings["metadata"],
     }
+    index_uploaded_document(document, ocr_result, model_registry)
     document.citation_graph = citation_graph
     document.sentence_embedding = embeddings["sentence_embedding"]
     document.legal_embedding = embeddings["legal_embedding"]
@@ -308,13 +309,16 @@ def run_document_pipeline(document: Document, file_path: Path, *, force: bool = 
 run_ocr_and_graph = run_document_pipeline
 
 
-def run_internal_analysis_from_text(document: Document) -> dict[str, Any] | None:
+def run_internal_analysis_from_text(document: Document, *, use_gemini: bool = False) -> dict[str, Any] | None:
     """Recompute only the internal stage from cached canonical OCR text."""
     if not document.ocr_text:
         return None
     try:
         from ..extensions import model_registry
-        analysis = detailed_internal_analysis(document.ocr_text, internal_score(chunk_text(document.ocr_text), model_registry))
+        analysis = internal_score(chunk_text(document.ocr_text), model_registry)
+        analysis["analysis_mode"] = "deterministic"
+        if use_gemini:
+            analysis = detailed_internal_analysis(document.ocr_text, analysis)
         document.internal_analysis = analysis
         db.session.commit()
         return analysis
@@ -326,52 +330,22 @@ def run_internal_analysis_from_text(document: Document) -> dict[str, Any] | None
 def add_document_to_corpus(document: Document, file_path: Path) -> dict[str, Any]:
     """OCR and index an owned PDF, deliberately skipping citation generation."""
     from ..extensions import model_registry
-    from ..models import CorpusChunk, CorpusDocument
+    from ..models import CorpusChunk
 
-    document.update_status("processing")
-    db.session.commit()
     extracted = extract_pdf(file_path, include_citations=False)
     text = extracted["full_text"]
-    pieces = chunk_text(text)
-    if not pieces:
-        raise ValueError("No text chunks could be indexed")
     embeddings = build_embedding_material(text, model_registry)
-    sentence_model = model_registry.get_sentence_model()
-    vectors = sentence_model.encode([piece["text"] for piece in pieces], convert_to_numpy=True)
-
-    corpus = CorpusDocument.query.filter_by(source_type="manual", source_id=str(document.id)).one_or_none()
-    if corpus is None:
-        corpus = CorpusDocument(source_type="manual", source_id=str(document.id), domain="legal",
-                                title=document.title, full_text=text)
-        db.session.add(corpus)
-        db.session.flush()
-    else:
-        CorpusChunk.query.filter_by(corpus_document_id=corpus.id).delete(synchronize_session=False)
-    corpus.title = document.title
-    corpus.full_text = text
-    corpus.summary = None
-    corpus.keywords = extracted.get("keywords") or []
-    corpus.citations = []
-    corpus.metadata_json = {"owner_user_id": document.user_id, "document_id": str(document.id),
-                            "page_count": len(extracted.get("pages") or []), "embedding": embeddings["metadata"]}
-    for piece, vector in zip(pieces, vectors):
-        db.session.add(CorpusChunk(
-            corpus_document_id=corpus.id, chunk_index=piece["index"], chunk_text=piece["text"],
-            sentence_embedding=vector.tolist(),
-            metadata_json={"start_char": piece["start_char"], "end_char": piece["end_char"],
-                           "owner_user_id": document.user_id},
-        ))
-    document.ocr_text = text
-    document.ocr_metadata = {"schema_version": 1, "title": extracted["title"],
-                             "pages": extracted.get("pages") or [], "stats": extracted.get("stats") or {},
-                             "keywords": extracted.get("keywords") or [], "embedding": embeddings["metadata"],
-                             "processing_mode": "database_only", "corpus_document_id": str(corpus.id)}
-    document.sentence_embedding = embeddings["sentence_embedding"]
-    document.legal_embedding = embeddings["legal_embedding"]
-    document.citation_graph = None
-    document.internal_analysis = None
-    Citation.query.filter_by(document_id=document.id).delete(synchronize_session=False)
+    corpus = index_uploaded_document(document, extracted, model_registry)
+    if not document.citation_graph:
+        document.ocr_text = text
+        document.ocr_metadata = {"schema_version": 1, "title": extracted["title"], "pages": extracted["pages"],
+                                 "stats": extracted["stats"], "keywords": extracted["keywords"],
+                                 "embedding": embeddings["metadata"], "processing_mode": "database_only",
+                                 "corpus_document_id": str(corpus.id)}
+        document.sentence_embedding = embeddings["sentence_embedding"]
+        document.legal_embedding = embeddings["legal_embedding"]
     document.update_status("completed")
+    count = CorpusChunk.query.filter_by(corpus_document_id=corpus.id).count()
     db.session.commit()
     return {"document_id": str(document.id), "corpus_document_id": str(corpus.id),
-            "chunks_indexed": len(pieces), "pages_ocrd": len(extracted.get("pages") or [])}
+            "chunks_indexed": count, "pages_ocrd": len(extracted["pages"])}

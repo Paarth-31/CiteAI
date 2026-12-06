@@ -13,7 +13,7 @@ import AuthModal from '@/components/AuthModal';
 import { Upload, Network, MessageSquare, Fingerprint, Zap, BarChart2 } from 'lucide-react';
 import ExternalInferencePanel from '@/components/ExternalInferencePanel';
 import { useAuth } from '@/components/contexts/AuthContext';
-import { apiFetch } from '@/lib/api';
+import { apiFetch, runDocumentJob } from '@/lib/api';
 import { useDebounce } from '@/hooks/useDebounce';
 import ChatInterface from '@/components/ChatInterface';
 import InternalAnalysisPanel from '@/components/InternalAnalysisPanel';
@@ -218,7 +218,7 @@ function HomePage() {
     if (!selectedDocumentId || reprocessing) return;
     setReprocessing(true);
     try {
-      await apiFetch(`/api/ocr/process/${selectedDocumentId}?force=1`, { method: 'POST' });
+      await runDocumentJob(`/api/ocr/process/${selectedDocumentId}?force=1`);
       await handleDocumentSelect(selectedDocumentId);
       setViewMode('citation');
       showToast({ message: 'Analysis updated', variant: 'success' });

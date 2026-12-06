@@ -1,6 +1,6 @@
 """Opt-in live API test. Creates and deletes only its own sample uploads/chats.
 
-Run with Flask already started:
+Run with Flask and the document worker started:
     python smoke_test.py --email demo@example.com --require-gemini
 The password is read from CITEAI_TEST_PASSWORD or prompted without echo.
 """
@@ -42,10 +42,24 @@ def main():
         print(f"PASS {method} {path} ({time.monotonic() - started:.1f}s)", flush=True)
         return data
 
+    def job(path):
+        queued = call("POST", path, expected=202)["job"]
+        deadline = time.monotonic() + 900
+        while time.monotonic() < deadline:
+            time.sleep(1)
+            response = session.get(base + f"/api/documents/jobs/{queued['id']}", timeout=15)
+            response.raise_for_status()
+            state = response.json()["job"]
+            if state["status"] == "completed":
+                return state["result"]
+            if state["status"] == "failed":
+                raise AssertionError(state["error"])
+        raise TimeoutError("The document stayed queued. Check the worker.")
+
     try:
         call("GET", "/health")
         call("POST", "/api/documents/upload", expected=401)
-        login = call("POST", "/api/auth/login", json={"email": args.email, "password": password})
+        login = call("POST", "/api/auth/login", json={"email": args.email, "password": password, "client": "cli"})
         session.headers["Authorization"] = "Bearer " + login["accessToken"]
         call("GET", "/api/auth/me")
         call("PUT", "/api/auth/me", json={"name": login["user"]["name"]})
@@ -60,22 +74,20 @@ def main():
             doc_id = uploaded["document"]["id"]
             documents.append(doc_id)
             if mode == "database":
-                result = call("POST", f"/api/documents/{doc_id}/add-to-db")
+                result = job(f"/api/documents/{doc_id}/add-to-db")
                 assert result["chunks_indexed"] > 0
-                repeated = call("POST", f"/api/documents/{doc_id}/add-to-db")
+                repeated = job(f"/api/documents/{doc_id}/add-to-db")
                 assert repeated["corpus_document_id"] == result["corpus_document_id"]
                 detail = call("GET", f"/api/documents/{doc_id}")["document"]
                 assert detail["hasOcrText"] and not detail["hasCitationGraph"] and not detail["citations"]
                 graph = call("GET", f"/api/ocr/citation-nodes/{doc_id}")
                 assert not graph["nodes"]
             else:
-                result = call("POST", f"/api/ocr/process/{doc_id}")
+                result = job(f"/api/ocr/process/{doc_id}")
                 assert result["num_nodes"] > 0
-                assert result["external_inference"]["source"] == "pgvector"
-                assert result["external_inference"]["retrieved_cases"], "Seed a retrieval corpus before the smoke test"
                 if args.require_gemini:
-                    assert result["internal_analysis"]["analysis_mode"] == "gemini", result["internal_analysis"].get("summary")
-                    assert result["internal_analysis"]["claims"]
+                    analysis = call("POST", f"/api/ocr/internal-analysis/{doc_id}", json={"consent": True})["analysis"]
+                    assert analysis["analysis_mode"] == "gemini", analysis.get("summary")
                 graph = call("GET", f"/api/ocr/citation-nodes/{doc_id}")
                 assert graph["nodes"]
                 call("GET", f"/api/ocr/internal-analysis/{doc_id}")
@@ -84,9 +96,12 @@ def main():
                 assert inferred["results"]["legal"]["retrieved_cases"]
                 similar = call("GET", f"/api/search/similar-documents/{doc_id}")
                 assert any(row["id"] == documents[0] for row in similar["results"])
-                if args.require_gemini:
-                    answer = call("POST", f"/api/ocr/query/{doc_id}", json={"query": "What does the court say about fraud?"})
-                    assert answer["answer"] and answer["passages"]
+                for retrieval in ("vector", "graph", "hybrid"):
+                    answer = call("POST", f"/api/ocr/query/{doc_id}", json={
+                        "query": "What does the court say about fraud?", "mode": retrieval,
+                        "use_gemini": args.require_gemini, "consent": args.require_gemini,
+                    })
+                    assert answer["answer"] and answer["retrieval_mode"] == retrieval
                 chat = call("POST", "/api/chats", json={"title": "Smoke test", "documentId": doc_id}, expected=201)["chat"]
                 chats.append(chat["id"])
                 call("POST", f"/api/chats/{chat['id']}/messages", json={"role": "user", "content": "Smoke test message"}, expected=201)

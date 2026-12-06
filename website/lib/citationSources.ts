@@ -22,9 +22,11 @@ export function isMatchingCase(citationTitle: string, resultTitle: string): bool
 
 export async function resolveCitationPdf(title: string, signal?: AbortSignal): Promise<string | null> {
   const query = title.replace(/\s+v(?:s)?\.?\s+/gi, ' ').slice(0, 160);
+  const csrf = typeof document === 'undefined' ? undefined
+    : document.cookie.split('; ').find((value) => value.startsWith('csrf_access_token='))?.slice('csrf_access_token='.length);
   const response = await fetch('/api/indian-kanoon/search', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', ...(csrf ? { 'X-CSRF-TOKEN': csrf } : {}) },
     body: JSON.stringify({ formInput: query, pagenum: 0 }),
     signal,
   });

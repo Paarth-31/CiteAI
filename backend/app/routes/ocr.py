@@ -2,8 +2,8 @@
 from __future__ import annotations
 
 from http import HTTPStatus
-from pathlib import Path
 import math
+import os
 import uuid as _uuid
 
 import networkx as nx
@@ -11,27 +11,20 @@ from flask import Blueprint, current_app, jsonify, request
 from flask_jwt_extended import current_user, jwt_required
 
 from ..extensions import db, model_registry
+from ..services.graphrag import MODES, answer
+from ..services.legal_index import index_uploaded_document
+from ..services.document_jobs import job_payload, queue_document
+from ..services.provider_quota import take_request
+from ..services.file_storage import stored_pdf_path
 from ..models import BaselineCase, Citation, Document
 from ..services.document_pipeline import (
     persist_graph_citations,
     run_internal_analysis_from_text,
-    run_ocr_and_graph,
 )
-from ..services.legal_pipeline import (INTERNAL_ANALYSIS_VERSION, answer_document_question,
+from ..services.legal_pipeline import (INTERNAL_ANALYSIS_VERSION,
                                        build_citation_graph, build_citation_evidence)
 
 bp = Blueprint("ocr", __name__, url_prefix="/api/ocr")
-
-
-def get_document_file_path(document: Document) -> Path | None:
-    """Resolve the file system path for a document upload."""
-    if not document.file_url:
-        return None
-    if document.file_url.startswith("/uploads/"):
-        filename = document.file_url.replace("/uploads/", "")
-        upload_folder = Path(current_app.config["UPLOAD_FOLDER"])
-        return upload_folder / filename
-    return Path(document.file_url)
 
 
 @bp.post("/process/<document_id>")
@@ -58,23 +51,14 @@ def process_document(document_id: str):
             "ocr_metadata": document.ocr_metadata,
         })
 
-    file_path = get_document_file_path(document)
+    file_path = stored_pdf_path(document.storage_key)
     if file_path is None or not file_path.exists():
         return jsonify({"error": "File not found"}), HTTPStatus.NOT_FOUND
 
-    try:
-        result = run_ocr_and_graph(document, file_path, force=force)
-        return jsonify({
-            "success": True,
-            "document_id": document.id,
-            **result,
-        })
-    except Exception as e:  # noqa: BLE001
-        current_app.logger.exception("OCR processing failed")
-        db.session.rollback()
-        document.update_status("failed")
-        db.session.commit()
-        return jsonify({"error": f"OCR processing failed: {e}"}), HTTPStatus.INTERNAL_SERVER_ERROR
+    job = queue_document(document, "analyze", force=force)
+    if job.action != "analyze":
+        return jsonify({"error": "An indexing job is already running."}), HTTPStatus.CONFLICT
+    return jsonify({"success": True, "job": job_payload(job)}), HTTPStatus.ACCEPTED
 
 
 @bp.post("/query/<document_id>")
@@ -85,38 +69,55 @@ def query_document(document_id: str):
     if document is None:
         return jsonify({"error": "Document not found"}), HTTPStatus.NOT_FOUND
 
-    payload = request.get_json(silent=True) or {}
+    payload = request.get_json(silent=True)
+    payload = payload if isinstance(payload, dict) else {}
     raw_query = payload.get("query")
     query = raw_query.strip() if isinstance(raw_query, str) else ""
     if not query:
         return jsonify({"error": "Query text is required"}), HTTPStatus.BAD_REQUEST
 
+    if len(query) > 2000:
+        return jsonify({"error": "Keep the question under 2,000 characters."}), HTTPStatus.BAD_REQUEST
+    mode = payload.get("mode", "hybrid")
+    if mode not in MODES:
+        return jsonify({"error": "Choose vector, graph, or hybrid retrieval."}), HTTPStatus.BAD_REQUEST
+    if not document.ocr_text:
+        return jsonify({"error": "Process the document first."}), HTTPStatus.BAD_REQUEST
+    court = payload.get("court") or ""
+    year_from, year_to = payload.get("year_from"), payload.get("year_to")
+    years = [year for year in (year_from, year_to) if year is not None]
+    if (not isinstance(court, str) or len(court) > 120 or
+            any(type(year) is not int or not 1800 <= year <= 2200 for year in years) or
+            (len(years) == 2 and years[0] > years[1])):
+        return jsonify({"error": "Provide a valid court and decision-year range."}), HTTPStatus.BAD_REQUEST
+    use_gemini = payload.get("use_gemini") is True
+    if use_gemini and payload.get("consent") is not True:
+        return jsonify({"error": "Agree to send selected excerpts to Gemini."}), HTTPStatus.BAD_REQUEST
+    if use_gemini and not take_request(f"gemini:{current_user.id}", current_app.config["AI_REQUESTS_PER_HOUR"]):
+        return jsonify({"error": "AI request limit reached. Try again next hour."}), HTTPStatus.TOO_MANY_REQUESTS
     try:
-        if document.ocr_text:
-            result = answer_document_question(
-                document.ocr_text, query, document.title, model_registry,
-                citation_graph=document.citation_graph,
-                history=payload.get("history") if isinstance(payload.get("history"), list) else [],
-            )
-        else:
-            return jsonify({"error": "No OCR data available. Process the document first."}), HTTPStatus.BAD_REQUEST
-
-        return jsonify({
-            "success": True,
-            "query": query,
-            "answer": result.get("Answer", ""),
-            "title": result.get("Title", document.title),
-            "passages": result.get("passages", []),
-            "citation_context": result.get("citation_context", []),
-            "cited_case_passages": result.get("cited_case_passages", []),
-            "citation_count": result.get("citation_count", 0),
-            "mode": result.get("mode", "gemini"),
-        })
-    except RuntimeError as e:
-        return jsonify({"error": str(e)}), HTTPStatus.SERVICE_UNAVAILABLE
-    except Exception as e:  # noqa: BLE001
-        current_app.logger.exception("Query processing failed")
-        return jsonify({"error": "Document query failed"}), HTTPStatus.INTERNAL_SERVER_ERROR
+        from ..models import CorpusDocument
+        source = CorpusDocument.query.filter_by(source_type="manual", source_id=str(document.id)).one_or_none()
+        if source is None or (source.metadata_json or {}).get("sentence_model") != model_registry.sentence_model_name():
+            # Existing analyzed documents can join the new index without repeating OCR.
+            index_uploaded_document(document, {**(document.ocr_metadata or {}), "full_text": document.ocr_text},
+                                    model_registry)
+            db.session.commit()
+        history = payload.get("history")
+        if isinstance(history, list) and len(query.split()) <= 5:
+            previous = next((item.get("content") for item in reversed(history[-6:])
+                             if isinstance(item, dict) and item.get("role") == "user"
+                             and isinstance(item.get("content"), str)), "")
+            if previous:
+                query = f"{previous[:500]}\nFollow-up: {query}"
+        result = answer(query, mode, model_registry, owner_id=str(current_user.id), document_id=str(document.id),
+                        use_gemini=use_gemini, lexical=payload.get("lexical") is True,
+                        court=court.strip(), year_from=year_from, year_to=year_to)
+        return jsonify({"success": True, "title": document.title, **result})
+    except Exception:
+        db.session.rollback()
+        current_app.logger.exception("Document question failed")
+        return jsonify({"error": "Question processing failed. Check the configured model or use local retrieval."}), HTTPStatus.SERVICE_UNAVAILABLE
 
 
 @bp.get("/citation-graph/<document_id>")
@@ -178,7 +179,11 @@ def get_citation_context(document_id: str, node_id: str):
     if node is None:
         return jsonify({"error": "Citation not found"}), HTTPStatus.NOT_FOUND
 
-    context = build_citation_evidence(document.title, document.ocr_text, graph, node, model_registry)
+    allow_source = request.args.get("external") == "1"
+    if allow_source and os.getenv("INDIAN_KANOON_API_TOKEN", "").strip():
+        if not take_request(f"kanoon:{current_user.id}", current_app.config["LEGAL_LOOKUPS_PER_HOUR"]):
+            return jsonify({"error": "Legal lookup limit reached. Try again next hour."}), HTTPStatus.TOO_MANY_REQUESTS
+    context = build_citation_evidence(document.title, document.ocr_text, graph, node, model_registry, external=allow_source)
     return jsonify({"success": True, "context": context})
 
 
@@ -354,7 +359,26 @@ def get_internal_analysis(document_id: str):
     analysis = run_internal_analysis_from_text(document)
     if analysis is None:
         return jsonify({
-            "error": "Internal analysis failed. Check GEMINI_API_KEY and try again.",
+            "error": "Internal analysis failed. Try again later.",
         }), HTTPStatus.INTERNAL_SERVER_ERROR
 
+    return jsonify({"success": True, "analysis": analysis})
+
+
+@bp.post("/internal-analysis/<document_id>")
+@jwt_required()
+def generate_internal_report(document_id: str):
+    document = Document.query.filter_by(id=document_id, user_id=str(current_user.id)).one_or_none()
+    if document is None:
+        return jsonify({"error": "Document not found"}), HTTPStatus.NOT_FOUND
+    if not document.ocr_text:
+        return jsonify({"error": "Process the document first."}), HTTPStatus.BAD_REQUEST
+    body = request.get_json(silent=True)
+    if not isinstance(body, dict) or body.get("consent") is not True:
+        return jsonify({"error": "Agree to send selected excerpts to Gemini."}), HTTPStatus.BAD_REQUEST
+    if not take_request(f"gemini:{current_user.id}", current_app.config["AI_REQUESTS_PER_HOUR"]):
+        return jsonify({"error": "AI request limit reached. Try again next hour."}), HTTPStatus.TOO_MANY_REQUESTS
+    analysis = run_internal_analysis_from_text(document, use_gemini=True)
+    if analysis is None:
+        return jsonify({"error": "The report could not be generated."}), HTTPStatus.BAD_GATEWAY
     return jsonify({"success": True, "analysis": analysis})

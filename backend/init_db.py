@@ -22,6 +22,7 @@ from pathlib import Path
 from sqlalchemy import text
 
 from app import create_app
+from app.services.migrations import apply_migrations
 from app.extensions import db
 from app.models import BaselineCase, User
 
@@ -204,8 +205,9 @@ with app.app_context():
     print("Creating tables...")
     db.create_all(bind_key="auth")
     print("  ✓ users")
-    print("\nSeeding demo user...")
-    seed_demo_user()
+    if app.config["DEBUG"] and "--seed-demo" in sys.argv:
+        print("\nSeeding demo user...")
+        seed_demo_user()
 
     # 2. Main database
     print("\n=== citeai_main ===")
@@ -214,6 +216,8 @@ with app.app_context():
     print("Creating tables...")
     db.create_all(bind_key=None)
     print("  ✓ baseline_cases, documents, citations, chats, messages")
+
+    apply_migrations()
 
     # 3. FTS triggers
     print("\nInstalling FTS triggers...")

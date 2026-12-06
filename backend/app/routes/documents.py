@@ -1,18 +1,19 @@
 """Document upload and management routes."""
 from __future__ import annotations
 
-import uuid
 from http import HTTPStatus
-from pathlib import Path
+from urllib.parse import urlsplit
 
-from flask import Blueprint, current_app, jsonify, request
+from flask import Blueprint, current_app, jsonify, request, send_file
 from flask_jwt_extended import current_user, jwt_required
+from sqlalchemy import text
 from werkzeug.utils import secure_filename
 
 from ..extensions import db
-from ..models import CorpusDocument, Document
+from ..models import CorpusDocument, Document, DocumentJob
 from ..schemas import document_to_dict
-from ..services.document_pipeline import add_document_to_corpus
+from ..services.document_jobs import active_job, job_payload, queue_document
+from ..services.file_storage import InvalidPDF, pdf_page_response, remove_queued_file, save_upload, stored_pdf_path
 
 bp = Blueprint("documents", __name__, url_prefix="/api/documents")
 
@@ -33,8 +34,8 @@ def list_documents():
     if status:
         query = query.filter(Document.status == status)
 
-    limit  = min(int(request.args.get("limit", 20)), 100)
-    offset = max(int(request.args.get("offset", 0)), 0)
+    limit = max(1, min(request.args.get("limit", 20, type=int), 100))
+    offset = max(request.args.get("offset", 0, type=int), 0)
 
     docs = (
         query.order_by(Document.upload_date.desc())
@@ -65,23 +66,27 @@ def upload_document_file():
     if file.mimetype not in _ALLOWED_MIME:
         return jsonify({"error": "Only PDF files are allowed"}), HTTPStatus.BAD_REQUEST
 
-    upload_folder = Path(current_app.config["UPLOAD_FOLDER"])
-    upload_folder.mkdir(parents=True, exist_ok=True)
-
-    safe_name   = secure_filename(file.filename) or "document.pdf"
-    stored_name = f"{uuid.uuid4().hex}_{safe_name}"
-    storage_path = upload_folder / stored_name
-    file.save(storage_path)
+    safe_name = secure_filename(file.filename) or "document.pdf"
+    try:
+        storage_path = save_upload(file)
+    except InvalidPDF as exc:
+        return jsonify({"error": str(exc)}), HTTPStatus.BAD_REQUEST
 
     document = Document(
         title    = safe_name.rsplit(".", 1)[0],
-        file_url = f"/uploads/{stored_name}",
+        storage_key = storage_path.name,
+        file_url = "",
         file_size = storage_path.stat().st_size,
         status   = "pending",           # will move to "processing" → "completed"
         user_id  = str(current_user.id),
     )
     db.session.add(document)
-    db.session.commit()
+    try:
+        db.session.commit()
+    except Exception:
+        db.session.rollback()
+        storage_path.unlink(missing_ok=True)
+        raise
 
     return jsonify({
         "document": document_to_dict(document),
@@ -90,26 +95,30 @@ def upload_document_file():
 
 
 # ── Create (URL-based, no file) ───────────────────────────────────────────────
-@bp.post("/<document_id>/add-to-db")
+@bp.post("/<uuid:document_id>/add-to-db")
 @jwt_required()
 def add_to_db(document_id: str):
     """OCR and index an uploaded PDF into the owner's local PostgreSQL corpus."""
     document = _get_or_404(document_id)
     if document is None:
         return jsonify({"error": "Document not found"}), HTTPStatus.NOT_FOUND
-    if not document.file_url.startswith("/uploads/"):
-        return jsonify({"error": "Upload a PDF before adding it to the database"}), HTTPStatus.BAD_REQUEST
-    file_path = Path(current_app.config["UPLOAD_FOLDER"]) / document.file_url.removeprefix("/uploads/")
-    if not file_path.is_file():
+    file_path = stored_pdf_path(document.storage_key)
+    if file_path is None or not file_path.is_file():
         return jsonify({"error": "Uploaded PDF not found"}), HTTPStatus.NOT_FOUND
-    try:
-        return jsonify({"success": True, **add_document_to_corpus(document, file_path)})
-    except Exception:
-        db.session.rollback()
-        document.update_status("failed")
-        db.session.commit()
-        current_app.logger.exception("Add to db failed for %s", document_id)
-        return jsonify({"error": "OCR or database indexing failed; you can retry."}), HTTPStatus.INTERNAL_SERVER_ERROR
+    job = queue_document(document, "index")
+    if job.action != "index":
+        return jsonify({"error": "An analysis job is already running."}), HTTPStatus.CONFLICT
+    return jsonify({"success": True, "job": job_payload(job)}), HTTPStatus.ACCEPTED
+
+
+@bp.get("/jobs/<uuid:job_id>")
+@jwt_required()
+def get_document_job(job_id):
+    job = (DocumentJob.query.join(Document)
+           .filter(DocumentJob.id == job_id, Document.user_id == str(current_user.id)).one_or_none())
+    if job is None:
+        return jsonify({"error": "Job not found"}), HTTPStatus.NOT_FOUND
+    return jsonify({"job": job_payload(job)})
 
 
 # ── Create (URL-based, no file) ───────────────────────────────────────────────
@@ -123,8 +132,12 @@ def create_document():
 
     if not title:
         return jsonify({"error": "Title is required"}), HTTPStatus.BAD_REQUEST
-    if not file_url:
-        return jsonify({"error": "fileUrl is required"}), HTTPStatus.BAD_REQUEST
+    try:
+        external = urlsplit(file_url)
+    except ValueError:
+        return jsonify({"error": "fileUrl must be an HTTP or HTTPS URL"}), HTTPStatus.BAD_REQUEST
+    if external.scheme not in {"http", "https"} or not external.hostname or external.username:
+        return jsonify({"error": "fileUrl must be an HTTP or HTTPS URL"}), HTTPStatus.BAD_REQUEST
 
     try:
         file_size_val = int(file_size)
@@ -143,7 +156,7 @@ def create_document():
 
 
 # ── Get ───────────────────────────────────────────────────────────────────────
-@bp.get("/<document_id>")
+@bp.get("/<uuid:document_id>")
 @jwt_required()
 def get_document(document_id: str):
     doc = _get_or_404(document_id)
@@ -153,7 +166,7 @@ def get_document(document_id: str):
 
 
 # ── Update ────────────────────────────────────────────────────────────────────
-@bp.put("/<document_id>")
+@bp.put("/<uuid:document_id>")
 @jwt_required()
 def update_document(document_id: str):
     doc = _get_or_404(document_id)
@@ -168,43 +181,60 @@ def update_document(document_id: str):
             return jsonify({"error": "Title cannot be empty"}), HTTPStatus.BAD_REQUEST
         doc.title = title
 
-    if "status" in payload:
-        status = (payload["status"] or "").strip()
-        if not status:
-            return jsonify({"error": "Status cannot be empty"}), HTTPStatus.BAD_REQUEST
-        doc.update_status(status)
-
     db.session.commit()
     return jsonify({"document": document_to_dict(doc)}), HTTPStatus.OK
 
 
 # ── Delete ────────────────────────────────────────────────────────────────────
-@bp.delete("/<document_id>")
+@bp.delete("/<uuid:document_id>")
 @jwt_required()
 def delete_document(document_id: str):
-    doc = _get_or_404(document_id)
+    doc = _get_or_404(document_id, lock=True)
     if doc is None:
         return jsonify({"error": "Document not found"}), HTTPStatus.NOT_FOUND
 
-    # Remove stored file
-    if doc.file_url and doc.file_url.startswith("/uploads/"):
-        file_path = Path(current_app.config["UPLOAD_FOLDER"]) / doc.file_url.replace("/uploads/", "")
-        if file_path.exists():
-            try:
-                file_path.unlink()
-            except OSError:
-                pass  # non-fatal
-
+    if active_job(doc.id):
+        return jsonify({"error": "Wait for the document job to finish before deleting it."}), HTTPStatus.CONFLICT
+    key = doc.storage_key
+    if key:
+        db.session.execute(text("INSERT INTO file_deletions(storage_key) VALUES (:key) ON CONFLICT DO NOTHING"),
+                           {"key": key})
     corpus = CorpusDocument.query.filter_by(source_type="manual", source_id=str(doc.id)).one_or_none()
     if corpus is not None:
         db.session.delete(corpus)
     db.session.delete(doc)
     db.session.commit()
+    if key:
+        remove_queued_file(key)
     return jsonify({"success": True}), HTTPStatus.OK
 
 
+@bp.get("/<uuid:document_id>/file")
+@jwt_required()
+def download_document(document_id):
+    document = _get_or_404(document_id)
+    path = stored_pdf_path(document.storage_key) if document else None
+    if path is None or not path.is_file():
+        return jsonify({"error": "File not found"}), HTTPStatus.NOT_FOUND
+    response = send_file(path, mimetype="application/pdf", max_age=0)
+    response.cache_control.private = True
+    response.cache_control.no_store = True
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["Content-Security-Policy"] = "sandbox"
+    return response
+
+
+@bp.get("/<uuid:document_id>/preview/<int:page_number>")
+@jwt_required()
+def preview_document(document_id, page_number):
+    document = _get_or_404(document_id)
+    path = stored_pdf_path(document.storage_key) if document else None
+    if path is None or not path.is_file():
+        return jsonify({"error": "File not found"}), HTTPStatus.NOT_FOUND
+    return pdf_page_response(path, page_number, private=True)
+
+
 # ── Helper ────────────────────────────────────────────────────────────────────
-def _get_or_404(document_id: str):
-    return Document.query.filter_by(
-        id=document_id, user_id=str(current_user.id)
-    ).one_or_none()
+def _get_or_404(document_id: str, *, lock: bool = False):
+    query = Document.query.filter_by(id=document_id, user_id=str(current_user.id))
+    return (query.with_for_update() if lock else query).one_or_none()

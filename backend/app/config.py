@@ -15,6 +15,7 @@ PostgreSQL features used:
 from __future__ import annotations
 
 import os
+import secrets
 from datetime import timedelta
 from pathlib import Path
 
@@ -63,8 +64,12 @@ class BaseConfig:
     }
 
     # ── JWT ───────────────────────────────────────────────────────────────────
-    JWT_SECRET_KEY             = os.getenv("JWT_SECRET_KEY", "change-me-before-production")
-    JWT_TOKEN_LOCATION         = ["headers"]
+    JWT_SECRET_KEY             = os.getenv("JWT_SECRET_KEY") or secrets.token_hex(32)
+    JWT_TOKEN_LOCATION         = ["headers", "cookies"]
+    JWT_COOKIE_SAMESITE        = "Lax"
+    JWT_COOKIE_SECURE          = False
+    JWT_REFRESH_COOKIE_PATH    = "/api/auth"
+    JWT_CSRF_IN_COOKIES        = True
     JWT_HEADER_TYPE            = "Bearer"
     JWT_ACCESS_TOKEN_EXPIRES   = timedelta(minutes=int(os.getenv("JWT_ACCESS_MINUTES", "30")))
     JWT_REFRESH_TOKEN_EXPIRES  = timedelta(days=int(os.getenv("JWT_REFRESH_DAYS", "7")))
@@ -77,6 +82,11 @@ class BaseConfig:
     MAX_CONTENT_LENGTH  = int(os.getenv("MAX_UPLOAD_SIZE_MB", "50")) * 1024 * 1024
 
     # ── CORS ──────────────────────────────────────────────────────────────────
+    MAX_PDF_PAGES = int(os.getenv("MAX_PDF_PAGES", "500"))
+    MAX_AI_PDF_BYTES = int(os.getenv("MAX_AI_PDF_MB", "10")) * 1024 * 1024
+    AI_REQUESTS_PER_HOUR = int(os.getenv("AI_REQUESTS_PER_HOUR", "20"))
+    LEGAL_LOOKUPS_PER_HOUR = int(os.getenv("LEGAL_LOOKUPS_PER_HOUR", "120"))
+
     CORS_ORIGINS = os.getenv("CORS_ORIGINS", "http://localhost:3000,http://127.0.0.1:3000")
 
     # ── Model registry ────────────────────────────────────────────────────────
@@ -101,6 +111,7 @@ class DevelopmentConfig(BaseConfig):
 
 class ProductionConfig(BaseConfig):
     DEBUG = False
+    JWT_COOKIE_SECURE = True
     JWT_ACCESS_TOKEN_EXPIRES = timedelta(minutes=int(os.getenv("JWT_ACCESS_MINUTES", "15")))
     # Tighter pool for production
     SQLALCHEMY_ENGINE_OPTIONS = {

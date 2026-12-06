@@ -210,3 +210,5 @@ temp/
 .claude/settings.local.json
 # Local docker-compose overrides
 docker-compose.override.yml
+
+/eval/results.local.json

@@ -166,7 +166,7 @@ def test_detailed_analysis_merges_report_and_nli_signals(monkeypatch):
     assert result["issues"][0]["type"] == "possible_conflict"
 
 
-def test_gemini_retries_truncated_chat_output_with_thinking_disabled(monkeypatch):
+def test_gemini_retries_truncated_chat_output_at_low_thinking(monkeypatch):
     from google import genai
 
     monkeypatch.setenv("GEMINI_API_KEY", "test-key")
@@ -183,7 +183,8 @@ def test_gemini_retries_truncated_chat_output_with_thinking_disabled(monkeypatch
     answer = legal_pipeline._gemini_text("Summarize Minerva Mills briefly.")
     assert answer.startswith("Brief summary")
     assert [config["max_output_tokens"] for _, config in requests] == [4096, 8192]
-    assert all(config["thinking_config"]["thinking_budget"] == 0 for _, config in requests)
+    assert all(config["thinking_config"]["thinking_level"] == "LOW" for _, config in requests)
+    assert all("temperature" not in config for _, config in requests)
 
 
 def test_gemini_falls_back_after_transient_server_errors(monkeypatch):

@@ -5,7 +5,7 @@ import os
 from http import HTTPStatus
 
 from dotenv import load_dotenv
-from flask import Flask, jsonify, send_from_directory
+from flask import Flask, jsonify
 
 # Config classes read environment variables when imported. Load .env before
 # callers can import app.config, not only when create_app() is invoked.
@@ -24,15 +24,16 @@ def create_app(config_name: str | None = None) -> Flask:
     config_key = config_name or os.getenv("FLASK_CONFIG", "default")
     app.config.from_object(config_by_name[config_key])
 
+    if config_key == "production":
+        secret = os.getenv("JWT_SECRET_KEY") or ""
+        if len(secret) < 32 or secret.startswith(("change-me", "replace-with")):
+            raise RuntimeError("Set JWT_SECRET_KEY to a securely generated value of at least 32 characters.")
+        if not all(os.getenv(name) for name in ("DATABASE_URL", "AUTH_DATABASE_URL")):
+            raise RuntimeError("Set both production database URLs.")
     init_extensions(app)
     register_blueprints(app)
 
     os.makedirs(app.config["UPLOAD_FOLDER"], exist_ok=True)
-
-    # ── Static file serving ──────────────────────────────────────────────────
-    @app.get("/uploads/<path:filename>")
-    def serve_upload(filename: str):
-        return send_from_directory(app.config["UPLOAD_FOLDER"], filename)
 
     # ── Health check ─────────────────────────────────────────────────────────
     @app.get("/health")

@@ -1,0 +1,58 @@
+name: CiteAI checks
+
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: pgvector/pgvector:0.8.7-pg17
+        env:
+          POSTGRES_USER: citeai
+          POSTGRES_PASSWORD: local_ci_database_only
+          POSTGRES_DB: citeai_main
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U citeai -d citeai_main"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 12
+    env:
+      DATABASE_URL: postgresql+psycopg2://citeai:local_ci_database_only@127.0.0.1:5432/citeai_main
+      AUTH_DATABASE_URL: postgresql+psycopg2://citeai:local_ci_database_only@127.0.0.1:5432/citeai_auth
+      CITEAI_TEST_POSTGRES: "1"
+    steps:
+      - uses: actions/checkout@v5
+      - uses: astral-sh/setup-uv@v7
+        with:
+          version: "0.13.13"
+      - run: python3 tools/check_secrets.py
+      - run: PGPASSWORD=local_ci_database_only createdb -h 127.0.0.1 -U citeai citeai_auth
+      - working-directory: backend
+        run: |
+          uv sync --locked
+          uv run --locked python init_db.py
+          uv run --locked python init_db.py
+          uv run --locked pytest -q
+
+  website:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: website
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: website/.nvmrc
+          cache: npm
+          cache-dependency-path: website/package-lock.json
+      - run: npm ci --no-audit
+      - run: npm test
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm run build

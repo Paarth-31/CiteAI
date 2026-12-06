@@ -29,12 +29,13 @@ function EvidenceCard({ documentId, item }: { documentId: string; item: Selected
   const [evidence, setEvidence] = useState<CitationEvidence | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [sourceLoading, setSourceLoading] = useState(false);
+  const [sourceError, setSourceError] = useState('');
+  const endpoint = '/api/ocr/citation-context/' + encodeURIComponent(documentId) + '/' + encodeURIComponent(item.id);
 
   useEffect(() => {
     let active = true;
-    apiFetch<{ context: CitationEvidence }>(
-      `/api/ocr/citation-context/${encodeURIComponent(documentId)}/${encodeURIComponent(item.id)}`,
-    ).then(response => {
+    apiFetch<{ context: CitationEvidence }>(endpoint).then(response => {
       if (active) setEvidence(response.context);
     }).catch(reason => {
       if (active) setError(reason instanceof Error ? reason.message : 'Citation context unavailable');
@@ -42,7 +43,21 @@ function EvidenceCard({ documentId, item }: { documentId: string; item: Selected
       if (active) setLoading(false);
     });
     return () => { active = false; };
-  }, [documentId, item.id]);
+  }, [endpoint]);
+
+  async function lookupJudgment() {
+    setSourceLoading(true);
+    setSourceError('');
+    try {
+      const response = await apiFetch<{ context: CitationEvidence }>(endpoint + '?external=1');
+      setEvidence(response.context);
+      if (response.context.source !== 'cited_judgment') setSourceError('No matching judgment was available.');
+    } catch (reason) {
+      setSourceError(reason instanceof Error ? reason.message : 'Legal lookup unavailable.');
+    } finally {
+      setSourceLoading(false);
+    }
+  }
 
   return (
     <article className="glass-card rounded-2xl p-5 space-y-4">
@@ -54,7 +69,7 @@ function EvidenceCard({ documentId, item }: { documentId: string; item: Selected
       </div>
 
       {loading ? (
-        <p className="text-sm text-[#9aabbf]">Loading the cited judgment…</p>
+        <p className="text-sm text-[#9aabbf]">Loading the citation context…</p>
       ) : error ? (
         <p className="text-sm text-[#fda4af]">{error}</p>
       ) : evidence ? (
@@ -95,13 +110,20 @@ function EvidenceCard({ documentId, item }: { documentId: string; item: Selected
 
       {(item.trsScore != null || item.similarityScore != null) && (
         <p className="text-xs text-[#9aabbf]">
-          {item.trsScore != null && `TRS ${Math.round(item.trsScore * 100)}%`}
+          {item.trsScore != null && `Retrieval score ${Math.round(item.trsScore * 100)}%`}
           {item.trsScore != null && item.similarityScore != null && ' · '}
           {item.similarityScore != null && `Similarity ${Math.round(item.similarityScore * 100)}%`}
         </p>
       )}
 
       <div className="flex flex-wrap gap-2 pt-2 border-t border-[#242c3a] text-xs">
+        {evidence?.source !== 'cited_judgment' && (
+          <button type="button" onClick={lookupJudgment} disabled={sourceLoading}
+            className="rounded-lg border border-[#3b4a5e] px-3 py-2 text-[#c9d1dc] hover:text-white">
+            {sourceLoading ? 'Searching…' : 'Look up on Indian Kanoon'}
+          </button>
+        )}
+        {sourceError && <span role="status" className="self-center text-[#fda4af]">{sourceError}</span>}
         {evidence?.pdf_url && (
           <a href={evidence.pdf_url} target="_blank" rel="noopener noreferrer"
             className="inline-flex items-center gap-1.5 rounded-lg bg-[#29b6f6] px-3 py-2 font-semibold text-[#050a0e]">

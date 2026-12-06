@@ -1,0 +1,816 @@
+{
+  "questions_sha256": "030355cadb47b9f6a7e27712e87f62e2c2b41562544e945550770fe80edda13b",
+  "corpus": {
+    "anda-and-ors-vs-the-state-of-rajasthan-on-9-march-1965": [
+      {
+        "sha256": "4255e9664dda4efa04b787a5adf2072c0d27408aeb323cbc331e2901c76c4e85",
+        "file_name": "Anda_And_Ors_vs_The_State_Of_Rajasthan_on_9_March_1965.PDF"
+      }
+    ],
+    "apparel-export-promotion-council-vs-a-k-chopra-on-20-january-1999": [
+      {
+        "sha256": "60c844d85cf3c64e25ae018a2f182d509f312659c53cfa366af4b2db1d5925b9",
+        "file_name": "Apparel_Export_Promotion_Council_vs_A_K_Chopra_on_20_January_1999.PDF"
+      }
+    ],
+    "a-v-papayya-sastry-ors-vs-government-of-a-p-ors-on-7-march-2007": [
+      {
+        "sha256": "aabf938496d4fbbc40d073078192095807e6f73108c541af910a058598d4759e",
+        "file_name": "A_V_Papayya_Sastry_Ors_vs_Government_Of_A_P_Ors_on_7_March_2007.PDF"
+      }
+    ],
+    "avtar-singh-vs-union-of-india-ors-on-21-july-2016": [
+      {
+        "sha256": "a8418ef27dc0adefe1e1a2f5818fb1854f704cc52b634b2e062230ff23a88315",
+        "file_name": "Avtar_Singh_vs_Union_Of_India_Ors_on_21_July_2016.PDF"
+      }
+    ],
+    "babu-vs-state-of-kerala-on-11-august-2010": [
+      {
+        "sha256": "0e72b2dea3bfbcb4e7e8a7aa4d27dad0fa88d0dc096a3300a007a8e4d2b6cc5e",
+        "file_name": "Babu_vs_State_Of_Kerala_on_11_August_2010.PDF"
+      }
+    ],
+    "budh-ram-and-others-vs-state-of-haryana-and-others-on-22-may-2009": [
+      {
+        "sha256": "e108b4507ecc12bc8c652c5819403d68c888ade1bb4a1db6d88374293510d13f",
+        "file_name": "Budh_Ram_And_Others_vs_State_Of_Haryana_And_Others_on_22_May_2009.PDF"
+      }
+    ],
+    "constitution": [
+      {
+        "sha256": "819ba7adc5e5ae4063f26c82472283ba682ddb662e5a7f864cf26984d99b26ed",
+        "file_name": "constitution.pdf"
+      }
+    ],
+    "criminal-1": [
+      {
+        "sha256": "c9da896e7a16c481a46235789f74f545b7a9ed7f3a5c8049d0b1b9252c6731f4",
+        "file_name": "criminal-1.pdf"
+      }
+    ],
+    "criminal-2": [
+      {
+        "sha256": "13e2b6eb66add222c7262ccaa0b08d58e48ca22cdf0953f6541123ef039de239",
+        "file_name": "criminal-2.pdf"
+      }
+    ],
+    "criminal-3": [
+      {
+        "sha256": "5e60e2afe30d0fe7eca4f8126301146b76c86a444e690581f81eb564843517fe",
+        "file_name": "criminal-3.pdf"
+      }
+    ],
+    "govindbhai-chhotabhai-patel-vs-patel-ramanbhai-mathurbhai-on-23-september-2019": [
+      {
+        "sha256": "e357413a0a00953d887b7bd16501bc8308db70faaa988e6e1e93148826e83553",
+        "file_name": "Govindbhai_Chhotabhai_Patel_vs_Patel_Ramanbhai_Mathurbhai_on_23_September_2019.PDF"
+      }
+    ],
+    "medha-kotwal-lele-ors-vs-u-o-i-ors-on-19-october-2012": [
+      {
+        "sha256": "f7f5e021574e19fef634c6736b8ead9e724b4b010ef2e9eec9ebe41e6233b31c",
+        "file_name": "Medha_Kotwal_Lele_Ors_vs_U_O_I_Ors_on_19_October_2012.PDF"
+      }
+    ],
+    "shafin-jahan-vs-asokan-k-m-on-8-march-2018": [
+      {
+        "sha256": "9780fdac6b1b2223d7212f1fd6f5bf08967af39f96c22ad0010fb571e1ed70bb",
+        "file_name": "Shafin_Jahan_vs_Asokan_K_M_on_8_March_2018.PDF"
+      }
+    ],
+    "sharad-birdhichand-sarda-vs-state-of-maharashtra-on-17-july-1984": [
+      {
+        "sha256": "cea0d29f17181a659b76435bae911986c6829656d54dd95aa05722df0b5929fa",
+        "file_name": "Sharad_Birdhi_Chand_Sarda_vs_State_Of_Maharashtra_on_17_July_1984.PDF"
+      },
+      {
+        "sha256": "5aec5330440bc7d0004931e9cd62a3989b582c77e0dfaf57025d9e1a1f40a835",
+        "file_name": "Sharad_Birdhichand_Sarda_vs_State_Of_Maharashtra_on_17_July_1984.PDF"
+      }
+    ],
+    "sheela-devi-and-ors-vs-lal-chand-and-anr-on-29-september-2006": [
+      {
+        "sha256": "5d962d15794b2df08244b7ce043dcd8891e82f21fefee85f378c21679791fda5",
+        "file_name": "Sheela_Devi_And_Ors_vs_Lal_Chand_And_Anr_on_29_September_2006.PDF"
+      }
+    ],
+    "shyam-lal-kuldeep-vs-sanjeev-kumar-ors-on-15-april-2009": [
+      {
+        "sha256": "b1b57c371bdef7c5573a6f69d0c876ae0d29b82d3d8c33289d1e6f75d98c5ca7",
+        "file_name": "Shyam_Lal_Kuldeep_vs_Sanjeev_Kumar_Ors_on_15_April_2009.PDF"
+      }
+    ],
+    "s-p-chengalvaraya-naidu-dead-by-vs-jagannath-dead-by-l-rs-and-others-on-27-october-1993": [
+      {
+        "sha256": "ef52920e221a05598e81d905c683157740279c3dc7ac8bd10305509c6ad7a3f6",
+        "file_name": "S_P_Chengalvaraya_Naidu_Dead_By_vs_Jagannath_Dead_By_L_Rs_And_Others_on_27_October_1993.PDF"
+      }
+    ],
+    "state-of-bihar-etc-vs-kapil-singh-etc-on-18-april-1968": [
+      {
+        "sha256": "25ba193dc9aec07f4d171df8cf5658032ea27dbe3e4e71dade734e1f158b50ed",
+        "file_name": "State_Of_Bihar_Etc_vs_Kapil_Singh_Etc_on_18_April_1968.PDF"
+      }
+    ],
+    "state-of-goa-vs-sanjay-thakran-and-anr-on-2-march-2007": [
+      {
+        "sha256": "d75b7d52597c10a3d6e995e143652a50a145fe7b8f18a1be5d0ae42abc5955b5",
+        "file_name": "State_Of_Goa_vs_Sanjay_Thakran_And_Anr_on_2_March_2007.PDF"
+      }
+    ],
+    "state-of-punjab-vs-davinder-pal-singh-bhullar-ors-etc-on-7-december-2011": [
+      {
+        "sha256": "3e77358796bd0f9e1ef1c8a5e6fd5a7f9c24ad2404edc919fab487603bb5b0cd",
+        "file_name": "State_Of_Punjab_vs_Davinder_Pal_Singh_Bhullar_Ors_Etc_on_7_December_2011.PDF"
+      }
+    ],
+    "state-of-u-p-vs-satish-on-8-february-2005": [
+      {
+        "sha256": "9d58601a31f5a3a68af9523dbcbd921bc5bee345a6749472cd152066fcb417f5",
+        "file_name": "State_Of_U_P_vs_Satish_on_8_February_2005.PDF"
+      }
+    ],
+    "udai-singh-vs-state-on-2-december-2008": [
+      {
+        "sha256": "0cf0c60a39989d47fa8f907a118d2eed2edb95fe4c2a2c806f0e441e161fe9b3",
+        "file_name": "Udai_Singh_vs_State_on_2_December_2008.PDF"
+      }
+    ],
+    "vishaka-ors-vs-state-of-rajasthan-ors-on-13-august-1997": [
+      {
+        "sha256": "59efa4a28621ad0d783d67bc81327f3c0c759202bf1b92ed830f3d90d7d304c6",
+        "file_name": "Vishaka_Ors_vs_State_Of_Rajasthan_Ors_on_13_August_1997.PDF"
+      }
+    ]
+  },
+  "sentence_model": "sentence-transformers/all-MiniLM-L6-v2",
+  "generation_model": "local extracts",
+  "runs": {
+    "vector": {
+      "parameters": {
+        "mode": "vector",
+        "top_k": 8,
+        "hops": 2,
+        "resolve_aliases": true,
+        "lexical": false
+      },
+      "overall": {
+        "questions": 111,
+        "evidence_recall": 0.632,
+        "source_precision": 0.22,
+        "expected_phrase_coverage": 0.8119,
+        "unanswerable_abstention": 0.5,
+        "p50_ms": 52,
+        "p95_ms": 96.0,
+        "reported_input_tokens": 0,
+        "reported_output_tokens": 0
+      },
+      "by_category": {
+        "single_hop": {
+          "questions": 76,
+          "evidence_recall": 0.6842,
+          "source_precision": 0.2,
+          "expected_phrase_coverage": 0.9342,
+          "unanswerable_abstention": null,
+          "p50_ms": 56.0,
+          "p95_ms": 96.2,
+          "reported_input_tokens": 0,
+          "reported_output_tokens": 0
+        },
+        "multi_hop": {
+          "questions": 4,
+          "evidence_recall": 0.375,
+          "source_precision": 0.0,
+          "expected_phrase_coverage": 0.25,
+          "unanswerable_abstention": null,
+          "p50_ms": 39.0,
+          "p95_ms": 52.0,
+          "reported_input_tokens": 0,
+          "reported_output_tokens": 0
+        },
+        "three_hop": {
+          "questions": 1,
+          "evidence_recall": 0.0,
+          "source_precision": 0.0,
+          "expected_phrase_coverage": 0.0,
+          "unanswerable_abstention": null,
+          "p50_ms": 37,
+          "p95_ms": 37,
+          "reported_input_tokens": 0,
+          "reported_output_tokens": 0
+        },
+        "multi_source": {
+          "questions": 11,
+          "evidence_recall": 0.5455,
+          "source_precision": 0.2727,
+          "expected_phrase_coverage": 0.4545,
+          "unanswerable_abstention": null,
+          "p50_ms": 50,
+          "p95_ms": 60.5,
+          "reported_input_tokens": 0,
+          "reported_output_tokens": 0
+        },
+        "aggregation": {
+          "questions": 9,
+          "evidence_recall": 0.4815,
+          "source_precision": 0.4444,
+          "expected_phrase_coverage": 0.5556,
+          "unanswerable_abstention": null,
+          "p50_ms": 42,
+          "p95_ms": 46.2,
+          "reported_input_tokens": 0,
+          "reported_output_tokens": 0
+        },
+        "unanswerable": {
+          "questions": 10,
+          "evidence_recall": null,
+          "source_precision": null,
+          "expected_phrase_coverage": null,
+          "unanswerable_abstention": 0.5,
+          "p50_ms": 53.0,
+          "p95_ms": 98.2,
+          "reported_input_tokens": 0,
+          "reported_output_tokens": 0
+        }
+      },
+      "lowest_recall_questions": [
+        "legal-011",
+        "legal-013",
+        "legal-014",
+        "legal-015",
+        "legal-016"
+      ]
+    },
+    "graph": {
+      "parameters": {
+        "mode": "graph",
+        "top_k": 8,
+        "hops": 2,
+        "resolve_aliases": true,
+        "lexical": false
+      },
+      "overall": {
+        "questions": 111,
+        "evidence_recall": 0.1188,
+        "source_precision": 0.0556,
+        "expected_phrase_coverage": 0.2178,
+        "unanswerable_abstention": 0.8,
+        "p50_ms": 7,
+        "p95_ms": 28.0,
+        "reported_input_tokens": 0,
+        "reported_output_tokens": 0
+      },
+      "by_category": {
+        "single_hop": {
+          "questions": 76,
+          "evidence_recall": 0.0921,
+          "source_precision": 0.037,
+          "expected_phrase_coverage": 0.25,
+          "unanswerable_abstention": null,
+          "p50_ms": 6.0,
+          "p95_ms": 26.2,
+          "reported_input_tokens": 0,
+          "reported_output_tokens": 0
+        },
+        "multi_hop": {
+          "questions": 4,
+          "evidence_recall": 0.5,
+          "source_precision": 0.5,
+          "expected_phrase_coverage": 0.0,
+          "unanswerable_abstention": null,
+          "p50_ms": 10.5,
+          "p95_ms": 17.9,
+          "reported_input_tokens": 0,
+          "reported_output_tokens": 0
+        },
+        "three_hop": {
+          "questions": 1,
+          "evidence_recall": 0.0,
+          "source_precision": null,
+          "expected_phrase_coverage": 0.0,
+          "unanswerable_abstention": null,
+          "p50_ms": 4,
+          "p95_ms": 4,
+          "reported_input_tokens": 0,
+          "reported_output_tokens": 0
+        },
+        "multi_source": {
+          "questions": 11,
+          "evidence_recall": 0.1818,
+          "source_precision": 0.0833,
+          "expected_phrase_coverage": 0.2727,
+          "unanswerable_abstention": null,
+          "p50_ms": 15,
+          "p95_ms": 33.0,
+          "reported_input_tokens": 0,
+          "reported_output_tokens": 0
+        },
+        "aggregation": {
+          "questions": 9,
+          "evidence_recall": 0.1111,
+          "source_precision": 0.0,
+          "expected_phrase_coverage": 0.0,
+          "unanswerable_abstention": null,
+          "p50_ms": 19,
+          "p95_ms": 38.2,
+          "reported_input_tokens": 0,
+          "reported_output_tokens": 0
+        },
+        "unanswerable": {
+          "questions": 10,
+          "evidence_recall": null,
+          "source_precision": null,
+          "expected_phrase_coverage": null,
+          "unanswerable_abstention": 0.8,
+          "p50_ms": 3.5,
+          "p95_ms": 21.5,
+          "reported_input_tokens": 0,
+          "reported_output_tokens": 0
+        }
+      },
+      "lowest_recall_questions": [
+        "legal-001",
+        "legal-002",
+        "legal-003",
+        "legal-004",
+        "legal-007"
+      ]
+    },
+    "hybrid": {
+      "parameters": {
+        "mode": "hybrid",
+        "top_k": 8,
+        "hops": 2,
+        "resolve_aliases": true,
+        "lexical": false
+      },
+      "overall": {
+        "questions": 111,
+        "evidence_recall": 0.4818,
+        "source_precision": 0.2079,
+        "expected_phrase_coverage": 0.8366,
+        "unanswerable_abstention": 0.5,
+        "p50_ms": 68,
+        "p95_ms": 119.0,
+        "reported_input_tokens": 0,
+        "reported_output_tokens": 0
+      },
+      "by_category": {
+        "single_hop": {
+          "questions": 76,
+          "evidence_recall": 0.5132,
+          "source_precision": 0.1645,
+          "expected_phrase_coverage": 0.9474,
+          "unanswerable_abstention": null,
+          "p50_ms": 65.5,
+          "p95_ms": 103.0,
+          "reported_input_tokens": 0,
+          "reported_output_tokens": 0
+        },
+        "multi_hop": {
+          "questions": 4,
+          "evidence_recall": 0.5,
+          "source_precision": 0.125,
+          "expected_phrase_coverage": 0.375,
+          "unanswerable_abstention": null,
+          "p50_ms": 65.5,
+          "p95_ms": 69.7,
+          "reported_input_tokens": 0,
+          "reported_output_tokens": 0
+        },
+        "three_hop": {
+          "questions": 1,
+          "evidence_recall": 0.6667,
+          "source_precision": 0.5,
+          "expected_phrase_coverage": 0.0,
+          "unanswerable_abstention": null,
+          "p50_ms": 66,
+          "p95_ms": 66,
+          "reported_input_tokens": 0,
+          "reported_output_tokens": 0
+        },
+        "multi_source": {
+          "questions": 11,
+          "evidence_recall": 0.3636,
+          "source_precision": 0.3636,
+          "expected_phrase_coverage": 0.5455,
+          "unanswerable_abstention": null,
+          "p50_ms": 82,
+          "p95_ms": 100.0,
+          "reported_input_tokens": 0,
+          "reported_output_tokens": 0
+        },
+        "aggregation": {
+          "questions": 9,
+          "evidence_recall": 0.3333,
+          "source_precision": 0.3889,
+          "expected_phrase_coverage": 0.5556,
+          "unanswerable_abstention": null,
+          "p50_ms": 75,
+          "p95_ms": 92.6,
+          "reported_input_tokens": 0,
+          "reported_output_tokens": 0
+        },
+        "unanswerable": {
+          "questions": 10,
+          "evidence_recall": null,
+          "source_precision": null,
+          "expected_phrase_coverage": null,
+          "unanswerable_abstention": 0.5,
+          "p50_ms": 84.5,
+          "p95_ms": 156.1,
+          "reported_input_tokens": 0,
+          "reported_output_tokens": 0
+        }
+      },
+      "lowest_recall_questions": [
+        "legal-001",
+        "legal-002",
+        "legal-004",
+        "legal-011",
+        "legal-013"
+      ]
+    },
+    "hybrid-1-hop": {
+      "parameters": {
+        "mode": "hybrid",
+        "top_k": 8,
+        "hops": 1,
+        "resolve_aliases": true,
+        "lexical": false
+      },
+      "overall": {
+        "questions": 111,
+        "evidence_recall": 0.4868,
+        "source_precision": 0.2,
+        "expected_phrase_coverage": 0.8267,
+        "unanswerable_abstention": 0.5,
+        "p50_ms": 58,
+        "p95_ms": 99.0,
+        "reported_input_tokens": 0,
+        "reported_output_tokens": 0
+      },
+      "by_category": {
+        "single_hop": {
+          "questions": 76,
+          "evidence_recall": 0.5,
+          "source_precision": 0.1533,
+          "expected_phrase_coverage": 0.9474,
+          "unanswerable_abstention": null,
+          "p50_ms": 57.0,
+          "p95_ms": 90.5,
+          "reported_input_tokens": 0,
+          "reported_output_tokens": 0
+        },
+        "multi_hop": {
+          "questions": 4,
+          "evidence_recall": 0.625,
+          "source_precision": 0.125,
+          "expected_phrase_coverage": 0.375,
+          "unanswerable_abstention": null,
+          "p50_ms": 56.5,
+          "p95_ms": 64.7,
+          "reported_input_tokens": 0,
+          "reported_output_tokens": 0
+        },
+        "three_hop": {
+          "questions": 1,
+          "evidence_recall": 0.6667,
+          "source_precision": 0.5,
+          "expected_phrase_coverage": 0.0,
+          "unanswerable_abstention": null,
+          "p50_ms": 55,
+          "p95_ms": 55,
+          "reported_input_tokens": 0,
+          "reported_output_tokens": 0
+        },
+        "multi_source": {
+          "questions": 11,
+          "evidence_recall": 0.4545,
+          "source_precision": 0.3636,
+          "expected_phrase_coverage": 0.5455,
+          "unanswerable_abstention": null,
+          "p50_ms": 63,
+          "p95_ms": 72.5,
+          "reported_input_tokens": 0,
+          "reported_output_tokens": 0
+        },
+        "aggregation": {
+          "questions": 9,
+          "evidence_recall": 0.3333,
+          "source_precision": 0.3889,
+          "expected_phrase_coverage": 0.4444,
+          "unanswerable_abstention": null,
+          "p50_ms": 60,
+          "p95_ms": 67.4,
+          "reported_input_tokens": 0,
+          "reported_output_tokens": 0
+        },
+        "unanswerable": {
+          "questions": 10,
+          "evidence_recall": null,
+          "source_precision": null,
+          "expected_phrase_coverage": null,
+          "unanswerable_abstention": 0.5,
+          "p50_ms": 69.5,
+          "p95_ms": 170.8,
+          "reported_input_tokens": 0,
+          "reported_output_tokens": 0
+        }
+      },
+      "lowest_recall_questions": [
+        "legal-001",
+        "legal-002",
+        "legal-004",
+        "legal-011",
+        "legal-013"
+      ]
+    },
+    "hybrid-top-4": {
+      "parameters": {
+        "mode": "hybrid",
+        "top_k": 4,
+        "hops": 2,
+        "resolve_aliases": true,
+        "lexical": false
+      },
+      "overall": {
+        "questions": 111,
+        "evidence_recall": 0.1535,
+        "source_precision": 0.0679,
+        "expected_phrase_coverage": 0.4802,
+        "unanswerable_abstention": 0.7,
+        "p50_ms": 68,
+        "p95_ms": 121.5,
+        "reported_input_tokens": 0,
+        "reported_output_tokens": 0
+      },
+      "by_category": {
+        "single_hop": {
+          "questions": 76,
+          "evidence_recall": 0.1447,
+          "source_precision": 0.0492,
+          "expected_phrase_coverage": 0.5263,
+          "unanswerable_abstention": null,
+          "p50_ms": 73.5,
+          "p95_ms": 110.8,
+          "reported_input_tokens": 0,
+          "reported_output_tokens": 0
+        },
+        "multi_hop": {
+          "questions": 4,
+          "evidence_recall": 0.25,
+          "source_precision": 0.0,
+          "expected_phrase_coverage": 0.25,
+          "unanswerable_abstention": null,
+          "p50_ms": 59.5,
+          "p95_ms": 72.5,
+          "reported_input_tokens": 0,
+          "reported_output_tokens": 0
+        },
+        "three_hop": {
+          "questions": 1,
+          "evidence_recall": 0.3333,
+          "source_precision": 0.5,
+          "expected_phrase_coverage": 0.0,
+          "unanswerable_abstention": null,
+          "p50_ms": 63,
+          "p95_ms": 63,
+          "reported_input_tokens": 0,
+          "reported_output_tokens": 0
+        },
+        "multi_source": {
+          "questions": 11,
+          "evidence_recall": 0.1364,
+          "source_precision": 0.0,
+          "expected_phrase_coverage": 0.3182,
+          "unanswerable_abstention": null,
+          "p50_ms": 61,
+          "p95_ms": 117.0,
+          "reported_input_tokens": 0,
+          "reported_output_tokens": 0
+        },
+        "aggregation": {
+          "questions": 9,
+          "evidence_recall": 0.1852,
+          "source_precision": 0.2222,
+          "expected_phrase_coverage": 0.4444,
+          "unanswerable_abstention": null,
+          "p50_ms": 57,
+          "p95_ms": 99.2,
+          "reported_input_tokens": 0,
+          "reported_output_tokens": 0
+        },
+        "unanswerable": {
+          "questions": 10,
+          "evidence_recall": null,
+          "source_precision": null,
+          "expected_phrase_coverage": null,
+          "unanswerable_abstention": 0.7,
+          "p50_ms": 102.0,
+          "p95_ms": 141.8,
+          "reported_input_tokens": 0,
+          "reported_output_tokens": 0
+        }
+      },
+      "lowest_recall_questions": [
+        "legal-001",
+        "legal-002",
+        "legal-003",
+        "legal-004",
+        "legal-007"
+      ]
+    },
+    "hybrid-exact-titles": {
+      "parameters": {
+        "mode": "hybrid",
+        "top_k": 8,
+        "hops": 2,
+        "resolve_aliases": false,
+        "lexical": false
+      },
+      "overall": {
+        "questions": 111,
+        "evidence_recall": 0.4818,
+        "source_precision": 0.2079,
+        "expected_phrase_coverage": 0.8366,
+        "unanswerable_abstention": 0.5,
+        "p50_ms": 68,
+        "p95_ms": 107.0,
+        "reported_input_tokens": 0,
+        "reported_output_tokens": 0
+      },
+      "by_category": {
+        "single_hop": {
+          "questions": 76,
+          "evidence_recall": 0.5132,
+          "source_precision": 0.1645,
+          "expected_phrase_coverage": 0.9474,
+          "unanswerable_abstention": null,
+          "p50_ms": 66.0,
+          "p95_ms": 106.2,
+          "reported_input_tokens": 0,
+          "reported_output_tokens": 0
+        },
+        "multi_hop": {
+          "questions": 4,
+          "evidence_recall": 0.5,
+          "source_precision": 0.125,
+          "expected_phrase_coverage": 0.375,
+          "unanswerable_abstention": null,
+          "p50_ms": 63.5,
+          "p95_ms": 70.2,
+          "reported_input_tokens": 0,
+          "reported_output_tokens": 0
+        },
+        "three_hop": {
+          "questions": 1,
+          "evidence_recall": 0.6667,
+          "source_precision": 0.5,
+          "expected_phrase_coverage": 0.0,
+          "unanswerable_abstention": null,
+          "p50_ms": 68,
+          "p95_ms": 68,
+          "reported_input_tokens": 0,
+          "reported_output_tokens": 0
+        },
+        "multi_source": {
+          "questions": 11,
+          "evidence_recall": 0.3636,
+          "source_precision": 0.3636,
+          "expected_phrase_coverage": 0.5455,
+          "unanswerable_abstention": null,
+          "p50_ms": 78,
+          "p95_ms": 94.0,
+          "reported_input_tokens": 0,
+          "reported_output_tokens": 0
+        },
+        "aggregation": {
+          "questions": 9,
+          "evidence_recall": 0.3333,
+          "source_precision": 0.3889,
+          "expected_phrase_coverage": 0.5556,
+          "unanswerable_abstention": null,
+          "p50_ms": 73,
+          "p95_ms": 82.2,
+          "reported_input_tokens": 0,
+          "reported_output_tokens": 0
+        },
+        "unanswerable": {
+          "questions": 10,
+          "evidence_recall": null,
+          "source_precision": null,
+          "expected_phrase_coverage": null,
+          "unanswerable_abstention": 0.5,
+          "p50_ms": 94.5,
+          "p95_ms": 174.8,
+          "reported_input_tokens": 0,
+          "reported_output_tokens": 0
+        }
+      },
+      "lowest_recall_questions": [
+        "legal-001",
+        "legal-002",
+        "legal-004",
+        "legal-011",
+        "legal-013"
+      ]
+    },
+    "hybrid-lexical": {
+      "parameters": {
+        "mode": "hybrid",
+        "top_k": 8,
+        "hops": 2,
+        "resolve_aliases": true,
+        "lexical": true
+      },
+      "overall": {
+        "questions": 111,
+        "evidence_recall": 0.6667,
+        "source_precision": 0.3069,
+        "expected_phrase_coverage": 0.8564,
+        "unanswerable_abstention": 0.5,
+        "p50_ms": 323,
+        "p95_ms": 659.5,
+        "reported_input_tokens": 0,
+        "reported_output_tokens": 0
+      },
+      "by_category": {
+        "single_hop": {
+          "questions": 76,
+          "evidence_recall": 0.6974,
+          "source_precision": 0.2895,
+          "expected_phrase_coverage": 0.9737,
+          "unanswerable_abstention": null,
+          "p50_ms": 304.0,
+          "p95_ms": 453.2,
+          "reported_input_tokens": 0,
+          "reported_output_tokens": 0
+        },
+        "multi_hop": {
+          "questions": 4,
+          "evidence_recall": 0.5,
+          "source_precision": 0.125,
+          "expected_phrase_coverage": 0.375,
+          "unanswerable_abstention": null,
+          "p50_ms": 367.0,
+          "p95_ms": 706.0,
+          "reported_input_tokens": 0,
+          "reported_output_tokens": 0
+        },
+        "three_hop": {
+          "questions": 1,
+          "evidence_recall": 0.6667,
+          "source_precision": 0.5,
+          "expected_phrase_coverage": 0.0,
+          "unanswerable_abstention": null,
+          "p50_ms": 210,
+          "p95_ms": 210,
+          "reported_input_tokens": 0,
+          "reported_output_tokens": 0
+        },
+        "multi_source": {
+          "questions": 11,
+          "evidence_recall": 0.6364,
+          "source_precision": 0.3182,
+          "expected_phrase_coverage": 0.6364,
+          "unanswerable_abstention": null,
+          "p50_ms": 369,
+          "p95_ms": 611.0,
+          "reported_input_tokens": 0,
+          "reported_output_tokens": 0
+        },
+        "aggregation": {
+          "questions": 9,
+          "evidence_recall": 0.5185,
+          "source_precision": 0.5,
+          "expected_phrase_coverage": 0.4444,
+          "unanswerable_abstention": null,
+          "p50_ms": 413,
+          "p95_ms": 706.2,
+          "reported_input_tokens": 0,
+          "reported_output_tokens": 0
+        },
+        "unanswerable": {
+          "questions": 10,
+          "evidence_recall": null,
+          "source_precision": null,
+          "expected_phrase_coverage": null,
+          "unanswerable_abstention": 0.5,
+          "p50_ms": 337.5,
+          "p95_ms": 414.9,
+          "reported_input_tokens": 0,
+          "reported_output_tokens": 0
+        }
+      },
+      "lowest_recall_questions": [
+        "legal-011",
+        "legal-013",
+        "legal-014",
+        "legal-015",
+        "legal-016"
+      ]
+    }
+  }
+}
